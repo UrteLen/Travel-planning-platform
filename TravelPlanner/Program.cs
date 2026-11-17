@@ -49,6 +49,7 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<ChecklistService>();
 builder.Services.AddExceptionHandler<ChecklistExceptionHandler>();
+builder.Services.AddExceptionHandler<PlacesExceptionHandler>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddExceptionHandler<AuthExceptionHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
