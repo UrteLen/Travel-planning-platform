@@ -9,4 +9,6 @@ public record TripResponse(
     Dictionary<Guid, ParticipantResponse> Participants,
     List<ActivityResponse> Activities,
     BudgetResponse Budget,
-    string InviteCode);
+    string InviteCode,
+    double? DestinationLatitude = null,
+    double? DestinationLongitude = null);

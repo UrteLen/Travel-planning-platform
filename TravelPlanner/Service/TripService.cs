@@ -20,7 +20,9 @@ public class TripService
         DateTime startDate,
         DateTime endDate,
         string organizerName,
-        Guid? userId = null)
+        Guid? userId = null,
+        double? destinationLatitude = null,
+        double? destinationLongitude = null)
     {
         if (string.IsNullOrWhiteSpace(name)
             || string.IsNullOrWhiteSpace(destination)
@@ -39,6 +41,16 @@ public class TripService
             return (null, "Start date cannot be in the past");
         }
 
+        if (destinationLatitude.HasValue != destinationLongitude.HasValue)
+        {
+            return (null, "Provide both destination latitude and longitude, or neither");
+        }
+
+        if (destinationLatitude is < -90 or > 90 || destinationLongitude is < -180 or > 180)
+        {
+            return (null, "Destination coordinates are out of range");
+        }
+
         var organizer = new Participant
         {
             Name = organizerName,
@@ -50,6 +62,8 @@ public class TripService
         {
             Name = name,
             Destination = destination,
+            DestinationLatitude = destinationLatitude,
+            DestinationLongitude = destinationLongitude,
             StartDate = DateTime.SpecifyKind(startDate, DateTimeKind.Utc),
             EndDate = DateTime.SpecifyKind(endDate, DateTimeKind.Utc),
             InviteCode = GenerateInviteCode(),

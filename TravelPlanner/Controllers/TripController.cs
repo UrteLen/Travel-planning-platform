@@ -28,7 +28,9 @@ public class TripController : ControllerBase
             request.StartDate,
             request.EndDate,
             request.OrganizerName,
-            GetUserId());
+            GetUserId(),
+            request.DestinationLatitude,
+            request.DestinationLongitude);
 
         if (trip is null)
         {
@@ -158,6 +160,8 @@ public class TripController : ControllerBase
             participants,
             activities,
             budget,
-            trip.InviteCode);
+            trip.InviteCode,
+            trip.DestinationLatitude,
+            trip.DestinationLongitude);
     }
 }
