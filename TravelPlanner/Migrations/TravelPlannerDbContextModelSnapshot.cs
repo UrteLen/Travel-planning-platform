@@ -219,6 +219,10 @@ namespace TravelPlanner.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("PlanJson")
                         .IsRequired()
                         .HasColumnType("jsonb");

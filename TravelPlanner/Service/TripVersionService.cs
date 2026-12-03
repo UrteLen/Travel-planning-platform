@@ -21,7 +21,8 @@ public class TripVersionService
         Budget budget,
         List<PlannedVisit> plan,
         List<TripActivity> activities,
-        string changedBy)
+        string changedBy,
+        string description = "")
     {
         return AddVersionAsync(
             tripId,
@@ -29,7 +30,8 @@ public class TripVersionService
             plan,
             activities,
             changedBy,
-            restoredFromVersion: null);
+            restoredFromVersion: null,
+            description);
     }
 
     public async Task<List<TripVersionHistoryResponse>?> GetHistoryAsync(Guid tripId)
@@ -46,7 +48,8 @@ public class TripVersionService
                 version.VersionNumber,
                 version.Timestamp,
                 version.ChangedBy,
-                version.RestoredFromVersion))
+                version.RestoredFromVersion,
+                version.Description))
             .ToListAsync();
     }
 
@@ -71,7 +74,8 @@ public class TripVersionService
             restored.PlanSnapshot,
             restored.ActivitiesSnapshot,
             changedBy,
-            versionNumber);
+            versionNumber,
+            $"restored version {versionNumber}");
     }
 
     private async Task<TripVersion> AddVersionAsync(
@@ -80,7 +84,8 @@ public class TripVersionService
         List<PlannedVisit> plan,
         List<TripActivity> activities,
         string changedBy,
-        int? restoredFromVersion)
+        int? restoredFromVersion,
+        string description)
     {
         int versionNumber = await _db.TripVersions.CountAsync(v => v.TripId == tripId) + 1;
 
@@ -90,6 +95,7 @@ public class TripVersionService
             VersionNumber = versionNumber,
             Timestamp = DateTime.UtcNow,
             ChangedBy = changedBy,
+            Description = description,
             RestoredFromVersion = restoredFromVersion,
             BudgetJson = JsonSerializer.Serialize(budget),
             PlanJson = JsonSerializer.Serialize(plan),

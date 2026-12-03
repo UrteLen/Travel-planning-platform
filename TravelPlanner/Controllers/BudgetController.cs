@@ -28,7 +28,8 @@ public class BudgetController : ControllerBase
     {
         var result = await _budgetService.SetLimitsAsync(
             request.TripCode,
-            request.CategoryLimits);
+            request.CategoryLimits,
+            User.FindFirst("name")?.Value ?? "unknown");
 
         if (!result.TripFound)
         {

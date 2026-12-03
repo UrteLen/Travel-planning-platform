@@ -70,7 +70,8 @@ public class PlanService
                 trip.Budget,
                 trip.Plan,
                 trip.Activities,
-                changedBy);
+                changedBy,
+                "generated a route plan");
             await _tripService.SaveChangesAsync();
 
             return (trip.Plan, null);

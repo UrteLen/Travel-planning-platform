@@ -8,7 +8,8 @@ public interface IBudgetService
 {
     Task<(bool TripFound, string? ValidationError)> SetLimitsAsync(
         string tripCode,
-        Dictionary<string, decimal> categoryLimits);
+        Dictionary<string, decimal> categoryLimits,
+        string changedBy = "unknown");
 
     Task<string?> AddExpenseAsync(
         string tripCode,

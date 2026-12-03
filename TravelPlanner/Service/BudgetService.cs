@@ -20,7 +20,8 @@ public class BudgetService : IBudgetService
 
     public async Task<(bool TripFound, string? ValidationError)> SetLimitsAsync(
         string tripCode,
-        Dictionary<string, decimal> categoryLimits)
+        Dictionary<string, decimal> categoryLimits,
+        string changedBy = "unknown")
     {
         var trip = await _tripService.FindTripByCodeForUpdateAsync(tripCode);
 
@@ -52,7 +53,7 @@ public class BudgetService : IBudgetService
                 trip.Budget.CategoryLimits[pair.Key] = pair.Value;
             }
 
-            await _versionService.SaveVersionAsync(trip.Id, trip.Budget, trip.Plan, trip.Activities, "limits updated");
+            await _versionService.SaveVersionAsync(trip.Id, trip.Budget, trip.Plan, trip.Activities, changedBy, "updated budget limits");
             await _tripService.SaveChangesAsync();
             return (true, null);
         }
@@ -94,7 +95,7 @@ public class BudgetService : IBudgetService
             }
 
             trip.Budget.Expenses.Add(new ExpenseEntry(amount, parsedCategory, DateTime.UtcNow, participant));
-            await _versionService.SaveVersionAsync(trip.Id, trip.Budget, trip.Plan, trip.Activities, participant.Name);
+            await _versionService.SaveVersionAsync(trip.Id, trip.Budget, trip.Plan, trip.Activities, participant.Name, $"added a €{amount:0.00} {parsedCategory} expense");
             await _tripService.SaveChangesAsync();
             return null;
         }
