@@ -14,13 +14,13 @@
   .cp-shell .cp-date-controls button { flex: 1; }
   .cp-shell .cp-row > span { margin-left: 0; }
 }
-/* Scheduling actions use the same button/input styles as Urtė's existing tabs. */
+/* Scheduling actions use the same button/input styles as UrtÄ's existing tabs. */
 .cp-shell .cp-message { text-align: center; }
 .cp-shell .cp-row-details { min-width: 0; flex: 1 1 160px; }
 .cp-shell .cp-row-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-left: auto; }
 .cp-shell .cp-time { white-space: nowrap; }
 .cp-shell .cp-row-actions button { padding: 6px 10px; }
-.cp-shell .cp-edit-form { width: 100%; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+.cp-shell .cp-edit-form { width: 100%; border-top: 1px solid var(--line); padding-top: 12px; }
 .cp-shell .cp-edit-form label { display: flex; flex-direction: column; gap: 5px; }
 .cp-shell .cp-edit-form input { width: 100%; min-width: 0; }
 .cp-shell .cp-edit-buttons { display: flex; gap: 8px; }
