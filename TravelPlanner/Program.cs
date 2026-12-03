@@ -48,7 +48,7 @@ builder.Services.AddScoped<IBudgetService, BudgetService>();
 builder.Services.AddScoped<SettlementService>();
 builder.Services.AddScoped<SummaryService>();
 builder.Services.AddScoped<ActivityImportService>();
-builder.Services.AddScoped<IPdfExportService, PdfExportService>();
+builder.Services.AddScoped<IPDFExportService, PDFExportService>();
 builder.Services.AddScoped<TripVersionService>();
 builder.Services.AddSingleton<IVisitScheduler, VisitScheduler>();
 builder.Services.AddScoped<DayPlanningService>();
