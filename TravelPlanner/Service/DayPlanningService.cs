@@ -5,9 +5,9 @@ namespace TravelPlanner.Service;
 
 public class DayPlanningService
 {
-    private readonly VisitScheduler _scheduler;
+    private readonly IVisitScheduler _scheduler;
 
-    public DayPlanningService(VisitScheduler scheduler)
+    public DayPlanningService(IVisitScheduler scheduler)
     {
         _scheduler = scheduler;
     }

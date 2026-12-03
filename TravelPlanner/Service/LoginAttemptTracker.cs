@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace TravelPlanner.Service;
 
-public class LoginAttemptTracker
+public class LoginAttemptTracker : ILoginAttemptTracker
 {
     public const int MaxAttempts = 5;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
