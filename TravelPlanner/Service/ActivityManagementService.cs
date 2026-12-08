@@ -285,7 +285,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         var activity = trip.Activities.FindById(activityId)
         ?? throw new KeyNotFoundException("Activity not found in the trip.");
 
-        var scheduledActivity = _activitySchedulingService.ScheduleActivity(
+        var scheduledActivity = await _activitySchedulingService.ScheduleActivityAsync(
             trip,
             activity,
             DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified),
@@ -328,7 +328,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         var trip = await FindTripForUpdateAsync(tripId)
             ?? throw new KeyNotFoundException("Trip not found.");
 
-        var scheduledActivity = _activitySchedulingService.UpdateScheduledActivity(
+        var scheduledActivity = await _activitySchedulingService.UpdateScheduledActivityAsync(
             trip,
             scheduledActivityId,
             DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified),

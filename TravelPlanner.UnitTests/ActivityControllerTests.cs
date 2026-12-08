@@ -183,7 +183,7 @@ public class ActivityControllerTests
             new ActivityService(),
             new ActivityImportService(),
             new ActivityVotingService(),
-            new ActivitySchedulingService());
+            new ActivitySchedulingService(new StraightLineTravelTimeEstimator()));
 
         return new ActivityController(service);
     }

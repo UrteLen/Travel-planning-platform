@@ -3,7 +3,7 @@ using TravelPlanner.Models;
 
 namespace TravelPlanner.Service;
 
-public class ActivitySchedulingService
+public class ActivitySchedulingService(ITravelTimeEstimator travelTimeEstimator)
 {
     public bool HasTimeConflict(ScheduledActivity first, ScheduledActivity second)
     {
@@ -74,7 +74,7 @@ public class ActivitySchedulingService
             .ToList();
     }
 
-    private void ValidateSchedule(
+    private async Task ValidateScheduleAsync(
         Trip trip,
         ScheduledActivity scheduledActivity,
         double speedKmh,
@@ -126,8 +126,10 @@ public class ActivitySchedulingService
 
         if (previousActivity != null)
         {
-            double distance = scheduledActivity.Activity.Location.DistanceTo(previousActivity.Activity.Location);
-            TimeSpan travelTime = TimeSpan.FromHours(distance / speedKmh);
+            var travelTime = await travelTimeEstimator.EstimateAsync(
+                previousActivity.Activity.Location,
+                scheduledActivity.Activity.Location,
+                speedKmh);
 
             if (HasTravelTimeConflict(scheduledActivity, previousActivity, travelTime))
             {
@@ -137,8 +139,10 @@ public class ActivitySchedulingService
 
         if (nextActivity != null)
         {
-            double distance = scheduledActivity.Activity.Location.DistanceTo(nextActivity.Activity.Location);
-            TimeSpan travelTime = TimeSpan.FromHours(distance / speedKmh);
+            var travelTime = await travelTimeEstimator.EstimateAsync(
+                scheduledActivity.Activity.Location,
+                nextActivity.Activity.Location,
+                speedKmh);
 
             if (HasTravelTimeConflict(scheduledActivity, nextActivity, travelTime))
             {
@@ -147,7 +151,7 @@ public class ActivitySchedulingService
         }
     }
 
-    public ScheduledActivity ScheduleActivity(
+    public async Task<ScheduledActivity> ScheduleActivityAsync(
         Trip trip,
         TripActivity activity,
         DateTime startTime,
@@ -155,7 +159,7 @@ public class ActivitySchedulingService
     {
         var scheduledActivity = new ScheduledActivity(activity, startTime);
 
-        ValidateSchedule(trip, scheduledActivity, speedKmh);
+        await ValidateScheduleAsync(trip, scheduledActivity, speedKmh);
 
         trip.ScheduledActivities.Add(scheduledActivity);
 
@@ -174,7 +178,7 @@ public class ActivitySchedulingService
         return trip.ScheduledActivities.Remove(scheduledActivity);
     }
 
-    public ScheduledActivity UpdateScheduledActivity(
+    public async Task<ScheduledActivity> UpdateScheduledActivityAsync(
         Trip trip,
         Guid scheduledActivityId,
         DateTime newStartTime,
@@ -188,7 +192,7 @@ public class ActivitySchedulingService
         }
 
         var candidate = new ScheduledActivity(scheduledActivity.Activity, newStartTime);
-        ValidateSchedule(trip, candidate, speedKmh, scheduledActivity);
+        await ValidateScheduleAsync(trip, candidate, speedKmh, scheduledActivity);
         scheduledActivity.StartTime = newStartTime;
 
         return scheduledActivity;
