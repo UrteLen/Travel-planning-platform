@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 using TravelPlanner.Controllers;
 using TravelPlanner.Data;
 using TravelPlanner.Enums;
@@ -66,8 +67,21 @@ public class ActivityControllerTests
     public async Task AddAsync_WhenCreated_ReturnsMappedActivity()
     {
         var activity = CreateActivity();
-        var controller = new ActivityController(new ActivityServiceStub { Activity = activity });
         var request = new AddActivityRequest("Museum", "Activities", 54.6872, 25.2797, 1);
+        var service = Substitute.For<ITripActivityService>();
+        service.AddActivityAsync(
+                Arg.Any<Guid>(),
+                request.Name,
+                request.Category,
+                request.Latitude,
+                request.Longitude,
+                request.DurationHours,
+                request.EstimatedCost,
+                request.Optional,
+                request.OpeningTime,
+                request.ClosingTime)
+            .Returns(activity);
+        var controller = new ActivityController(service);
 
         var result = await controller.AddAsync(Guid.NewGuid(), request);
 
@@ -81,7 +95,10 @@ public class ActivityControllerTests
     public async Task ImportAsync_WhenServiceImportsActivity_ReturnsMappedList()
     {
         var activity = CreateActivity();
-        var controller = new ActivityController(new ActivityServiceStub { Activities = [activity] });
+        var service = Substitute.For<ITripActivityService>();
+        service.ImportActivitiesAsync(Arg.Any<Guid>(), Arg.Any<Stream>())
+            .Returns(new List<TripActivity> { activity });
+        var controller = new ActivityController(service);
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("[]"));
         var file = new FormFile(stream, 0, stream.Length, "file", "activities.json");
 
@@ -97,8 +114,13 @@ public class ActivityControllerTests
     public async Task GetActivities_WhenTripExists_ReturnsMappedList(bool prioritized)
     {
         var activity = CreateActivity();
-        var controller = new ActivityController(new ActivityServiceStub { Activities = [activity] });
         var tripId = Guid.NewGuid();
+        var selected = new List<TripActivity> { activity };
+        var service = Substitute.For<ITripActivityService>();
+        service.GetPrioritizedActivitiesAsync(tripId).Returns(selected);
+        service.GetSelectedActivitiesAsync(tripId, 20m, 2)
+            .Returns(((List<TripActivity>?)selected, (string?)null));
+        var controller = new ActivityController(service);
 
         var result = prioritized
             ? await controller.GetPrioritizedActivitiesAsync(tripId)
@@ -113,8 +135,12 @@ public class ActivityControllerTests
     [InlineData(false)]
     public async Task GetActivities_WhenTripIsMissing_ReturnsNotFound(bool prioritized)
     {
-        var controller = new ActivityController(new ActivityServiceStub());
         var tripId = Guid.NewGuid();
+        var service = Substitute.For<ITripActivityService>();
+        service.GetPrioritizedActivitiesAsync(tripId).Returns((List<TripActivity>?)null);
+        service.GetSelectedActivitiesAsync(tripId, 20m, 2)
+            .Returns(((List<TripActivity>?)null, (string?)null));
+        var controller = new ActivityController(service);
 
         var result = prioritized
             ? await controller.GetPrioritizedActivitiesAsync(tripId)
@@ -127,7 +153,10 @@ public class ActivityControllerTests
     public async Task GetSelectedActivitiesAsync_WhenBudgetIsRejected_ReturnsBadRequest()
     {
         const string message = "Budget must be non-negative.";
-        var controller = new ActivityController(new ActivityServiceStub { Error = message });
+        var service = Substitute.For<ITripActivityService>();
+        service.GetSelectedActivitiesAsync(Arg.Any<Guid>(), -1m, 2)
+            .Returns(((List<TripActivity>?)null, (string?)message));
+        var controller = new ActivityController(service);
 
         var result = await controller.GetSelectedActivitiesAsync(Guid.NewGuid(), -1m, 2);
 
@@ -179,39 +208,5 @@ public class ActivityControllerTests
 
         public Task CopyToAsync(Stream target, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
-    }
-
-    private sealed class ActivityServiceStub : ITripActivityService
-    {
-        public TripActivity? Activity { get; init; }
-        public List<TripActivity>? Activities { get; init; }
-        public string? Error { get; init; }
-
-        public Task<TripActivity?> AddActivityAsync(
-            Guid tripId,
-            string name,
-            string category,
-            double latitude,
-            double longitude,
-            double durationHours,
-            decimal estimatedCost = 0m,
-            bool optional = true,
-            TimeSpan? openingTime = null,
-            TimeSpan? closingTime = null)
-            => Task.FromResult(Activity);
-
-        public Task<List<TripActivity>?> GetPrioritizedActivitiesAsync(Guid tripId)
-            => Task.FromResult(Activities);
-
-        public Task<(List<TripActivity>? Activities, string? ValidationError)> GetSelectedActivitiesAsync(
-            Guid tripId,
-            decimal? budget,
-            double? hours)
-            => Task.FromResult((Activities, Error));
-
-        public Task<List<TripActivity>?> ImportActivitiesAsync(
-            Guid tripId,
-            Stream stream)
-            => Task.FromResult(Activities);
     }
 }

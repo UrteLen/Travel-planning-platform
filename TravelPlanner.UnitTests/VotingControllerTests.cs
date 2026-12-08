@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using NSubstitute;
 using TravelPlanner.Controllers;
 using TravelPlanner.Enums;
 using TravelPlanner.Requests;
@@ -12,18 +13,24 @@ public class VotingControllerTests
     [Fact]
     public async Task VoteAsync_WhenVoteTypeIsMissing_ReturnsBadRequest()
     {
-        var controller = new VotingController(new VotingServiceStub(new InvalidOperationException()));
+        var service = Substitute.For<IActivityVotingService>();
+        var controller = new VotingController(service);
 
         var result = await controller.VoteAsync(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new VoteRequest(null));
 
         Assert.Equal("Vote type is required.", Assert.IsType<BadRequestObjectResult>(result).Value);
+        await service.DidNotReceiveWithAnyArgs().VoteAsync(default, default, default, default);
     }
 
     [Fact]
     public async Task VoteAsync_WhenVoteIsRecorded_ReturnsOk()
     {
-        var result = await new VotingController(new VotingServiceStub()).VoteAsync(
+        var service = Substitute.For<IActivityVotingService>();
+        service.VoteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), VoteType.Upvote)
+            .Returns(Task.CompletedTask);
+
+        var result = await new VotingController(service).VoteAsync(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new VoteRequest(VoteType.Upvote));
 
         Assert.IsType<OkResult>(result);
@@ -36,7 +43,10 @@ public class VotingControllerTests
     {
         const string message = "Vote could not be recorded.";
         Exception failure = missing ? new KeyNotFoundException(message) : new ArgumentException(message);
-        var controller = new VotingController(new VotingServiceStub(failure));
+        var service = Substitute.For<IActivityVotingService>();
+        service.VoteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), VoteType.Upvote)
+            .Returns(Task.FromException(failure));
+        var controller = new VotingController(service);
 
         var result = await controller.VoteAsync(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new VoteRequest(VoteType.Upvote));
@@ -51,7 +61,10 @@ public class VotingControllerTests
     public async Task GetVoteResultsAsync_WhenFound_ReturnsResults()
     {
         var votes = new VoteResultsResponse(2, 1, VoteType.Upvote);
-        var controller = new VotingController(new VotingServiceStub { Results = votes });
+        var service = Substitute.For<IActivityVotingService>();
+        service.GetVoteResultsAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid?>())
+            .Returns(((VoteResultsResponse?)votes, (string?)null));
+        var controller = new VotingController(service);
 
         var result = await controller.GetVoteResultsAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
@@ -62,7 +75,10 @@ public class VotingControllerTests
     public async Task GetVoteResultsAsync_WhenMissing_ReturnsNotFound()
     {
         const string message = "Activity not found.";
-        var controller = new VotingController(new VotingServiceStub { Error = message });
+        var service = Substitute.For<IActivityVotingService>();
+        service.GetVoteResultsAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), null)
+            .Returns(((VoteResultsResponse?)null, (string?)message));
+        var controller = new VotingController(service);
 
         var result = await controller.GetVoteResultsAsync(Guid.NewGuid(), Guid.NewGuid());
 
@@ -72,7 +88,11 @@ public class VotingControllerTests
     [Fact]
     public async Task RemoveVoteAsync_WhenRemoved_ReturnsNoContent()
     {
-        var result = await new VotingController(new VotingServiceStub()).RemoveVoteAsync(
+        var service = Substitute.For<IActivityVotingService>();
+        service.RemoveVoteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>())
+            .Returns(Task.CompletedTask);
+
+        var result = await new VotingController(service).RemoveVoteAsync(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
         Assert.IsType<NoContentResult>(result);
@@ -82,35 +102,13 @@ public class VotingControllerTests
     public async Task RemoveVoteAsync_WhenActivityIsMissing_ReturnsNotFound()
     {
         const string message = "Activity not found.";
-        var controller = new VotingController(new VotingServiceStub(new KeyNotFoundException(message)));
+        var service = Substitute.For<IActivityVotingService>();
+        service.RemoveVoteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>())
+            .Returns(Task.FromException(new KeyNotFoundException(message)));
+        var controller = new VotingController(service);
 
         var result = await controller.RemoveVoteAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
         Assert.Equal(message, Assert.IsType<NotFoundObjectResult>(result).Value);
-    }
-
-    private sealed class VotingServiceStub(Exception? failure = null) : IActivityVotingService
-    {
-        public VoteResultsResponse? Results { get; init; }
-        public string? Error { get; init; }
-
-        public Task<(VoteResultsResponse? Results, string? NotFoundError)> GetVoteResultsAsync(
-            Guid tripId,
-            Guid activityId,
-            Guid? participantId)
-            => Task.FromResult((Results, Error));
-
-        public Task VoteAsync(
-            Guid tripId,
-            Guid participantId,
-            Guid activityId,
-            VoteType voteType)
-            => failure is null ? Task.CompletedTask : Task.FromException(failure);
-
-        public Task RemoveVoteAsync(
-            Guid tripId,
-            Guid participantId,
-            Guid activityId)
-            => failure is null ? Task.CompletedTask : Task.FromException(failure);
     }
 }
