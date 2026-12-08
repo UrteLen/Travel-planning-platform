@@ -32,6 +32,8 @@ builder.Services.AddExceptionHandler<VersionNotFoundExceptionHandler>();
 builder.Services.AddDbContext<TravelPlannerDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<TripService>();
+builder.Services.AddScoped<ITripSummarySource>(services =>
+    services.GetRequiredService<TripService>());
 builder.Services.AddScoped<ActivityService>();
 builder.Services.AddScoped<ActivityManagementService>();
 builder.Services.AddScoped<IActivityVotingService>(services =>
@@ -42,23 +44,23 @@ builder.Services.AddScoped<IActivityScheduleService>(services =>
     services.GetRequiredService<ActivityManagementService>());
 builder.Services.AddScoped<ActivitySchedulingService>();
 builder.Services.AddScoped<ActivityVotingService>();
-builder.Services.AddScoped<BudgetService>();
+builder.Services.AddScoped<IBudgetService, BudgetService>();
 builder.Services.AddScoped<SettlementService>();
 builder.Services.AddScoped<SummaryService>();
 builder.Services.AddScoped<ActivityImportService>();
-builder.Services.AddScoped<PdfExportService>();
+builder.Services.AddScoped<IPDFExportService, PDFExportService>();
 builder.Services.AddScoped<TripVersionService>();
-builder.Services.AddSingleton<VisitScheduler>();
+builder.Services.AddSingleton<IVisitScheduler, VisitScheduler>();
 builder.Services.AddScoped<DayPlanningService>();
 builder.Services.AddScoped<PlanService>();
-builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<ChecklistService>();
 builder.Services.AddExceptionHandler<ChecklistExceptionHandler>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddExceptionHandler<AuthExceptionHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<LoginAttemptTracker>();
+builder.Services.AddSingleton<ILoginAttemptTracker, LoginAttemptTracker>();
 var jwtKey = builder.Configuration["Jwt:Key"];
 if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
 {

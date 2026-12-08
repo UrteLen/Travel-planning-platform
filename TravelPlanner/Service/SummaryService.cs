@@ -6,14 +6,14 @@ namespace TravelPlanner.Service;
 
 public class SummaryService
 {
-    private readonly BudgetService _budgetService;
-    private readonly TripService _tripService;
-    private readonly PdfExportService _pdfExportService;
+    private readonly IBudgetService _budgetService;
+    private readonly ITripSummarySource _tripService;
+    private readonly IPDFExportService _pdfExportService;
 
     public SummaryService(
-        BudgetService budgetService,
-        TripService tripService,
-        PdfExportService pdfExportService)
+        IBudgetService budgetService,
+        ITripSummarySource tripService,
+        IPDFExportService pdfExportService)
     {
         _budgetService = budgetService;
         _tripService = tripService;
