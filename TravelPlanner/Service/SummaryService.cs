@@ -13,7 +13,7 @@ public class SummaryService
     public SummaryService(
         IBudgetService budgetService,
         ITripSummarySource tripService,
-        IPdfExportService pdfExportService)
+        IPDFExportService pdfExportService)
     {
         _budgetService = budgetService;
         _tripService = tripService;
