@@ -635,7 +635,7 @@ async function handleGeneratePlan(e) {
           <div className="trip-bar-right">
             <span className="code-badge">CODE {currentTrip.inviteCode}</span>
             <button type="button" className="btn-primary" onClick={copyInviteCode}>{codeCopied ? 'Copied!' : 'Invite friends'}</button>
-            <button type="button" className="btn-outline" onClick={() => { setActiveTab('summary'); setErrorMessage(''); }}>Save as PDF</button>
+            <button type="button" className="btn-outline" onClick={() => { setActiveTab('summary'); setErrorMessage(''); }}>Open PDF summary</button>
           </div>
         </section>
 

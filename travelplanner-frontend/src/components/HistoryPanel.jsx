@@ -77,7 +77,9 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
                 </div>
                 <div className="version-meta">
                   <strong>{v.changedBy}</strong>
-                  {v.description ? ` · ${v.description}` : ''}
+                     {v.description
+                    ? ` · ${v.description}`
+                    : (v.restoredFromVersion ? ` · Restored from v${v.restoredFromVersion}` : '')}
                   {` · ${new Date(v.timestamp).toLocaleString()}`}
                 </div>
               </div>
