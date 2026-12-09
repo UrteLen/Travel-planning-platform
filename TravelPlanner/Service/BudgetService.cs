@@ -7,12 +7,12 @@ namespace TravelPlanner.Service;
 
 public class BudgetService
 {
-    private readonly TripService _tripService;
-    private readonly TripVersionService _versionService;
+    private readonly ITripService _tripService;
+    private readonly ITripVersionService _versionService;
 
     public BudgetService(
-        TripService tripService,
-        TripVersionService versionService)
+        ITripService tripService,
+        ITripVersionService versionService)
     {
         _tripService = tripService;
         _versionService = versionService;

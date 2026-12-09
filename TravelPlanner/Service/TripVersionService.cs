@@ -7,7 +7,7 @@ using TravelPlanner.Responses;
 
 namespace TravelPlanner.Service;
 
-public class TripVersionService
+public class TripVersionService : ITripVersionService 
 {
     private readonly TravelPlannerDbContext _db;
 
