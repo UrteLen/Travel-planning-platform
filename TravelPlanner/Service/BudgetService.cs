@@ -5,7 +5,7 @@ using TravelPlanner.Responses;
 
 namespace TravelPlanner.Service;
 
-public class BudgetService
+public class BudgetService : IBudgetService
 {
     private readonly ITripService _tripService;
     private readonly ITripVersionService _versionService;

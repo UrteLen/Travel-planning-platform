@@ -7,7 +7,7 @@ using TravelPlanner.Service;
 
 namespace TravelPlanner.UnitTests;
 
-public class PdfExportServiceTests
+public class PDFExportServiceTests
 {
     private static Place CreatePlace(string name) => new()
     {
@@ -35,7 +35,7 @@ public class PdfExportServiceTests
             },
             day);
 
-        var bytes = new PdfExportService().ExportToPdf(summary);
+        var bytes = new PDFExportService().ExportToPdf(summary);
 
         Assert.True(bytes.Length > 0);
         Assert.Equal("%PDF", Encoding.ASCII.GetString(bytes, 0, 4));
@@ -52,7 +52,7 @@ public class PdfExportServiceTests
             new List<PlannedVisit>(),
             DateTime.Now);
 
-        var bytes = new PdfExportService().ExportToPdf(summary);
+        var bytes = new PDFExportService().ExportToPdf(summary);
 
         Assert.Equal("%PDF", Encoding.ASCII.GetString(bytes, 0, 4));
     }

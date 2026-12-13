@@ -5,7 +5,7 @@ using TravelPlanner.Extensions;
 
 namespace TravelPlanner.Service;
 
-public class PdfExportService
+public class PDFExportService : IPDFExportService
 {
     public byte[] ExportToPdf(TripSummary summary)
     {

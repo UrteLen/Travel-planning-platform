@@ -10,7 +10,7 @@ html {
 .ap-shell .error-banner { margin-bottom: 14px; }
 .ap-shell > .text-muted { margin: 12px 0; }
 .ap-shell .ap-main-button { display: block; width: 100%; margin: 12px 0 22px; }
-.ap-shell .ap-activity-form { margin: 0 0 26px; padding: 0 0 22px; border-bottom: 1px solid #e2e8f0; }
+.ap-shell .ap-activity-form { margin: 0 0 26px; padding: 0 0 22px; border-bottom: 1px solid var(--line); }
 .ap-shell .ap-activity-form input:not([type='checkbox']),
 .ap-shell .ap-activity-form select,
 .ap-shell .ap-selection-form input { width: 100%; min-width: 0; }
@@ -28,9 +28,9 @@ html {
 .ap-shell .ap-activity-details strong { display: block; margin-bottom: 4px; }
 .ap-shell .ap-votes { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
 .ap-shell .ap-votes button { padding: 6px 12px; }
-.ap-shell .ap-votes .ap-voted { background: #dbeafe; border-color: #2563eb; }
+.ap-shell .ap-votes .ap-voted { background: var(--blue-soft); border-color: var(--blue); }
 .ap-shell .ap-schedule-toggle { flex: 0 0 auto; }
-.ap-shell .ap-schedule-form { flex: 1 0 100%; padding: 14px 0 3px; border-top: 1px solid #e2e8f0; }
+.ap-shell .ap-schedule-form { flex: 1 0 100%; padding: 14px 0 3px; border-top: 1px solid var(--line); }
 .ap-shell .ap-schedule-form button, .ap-shell .ap-selection-form button { width: 100%; }
 .ap-shell .ap-selection-form { margin: 0 0 18px; }
 .ap-shell .ap-selection-results { margin: 15px 0; }
@@ -62,7 +62,7 @@ html {
 }
 .ap-shell .ap-calendar-link { margin-left: 8px; padding: 6px 10px; }
 
-.ap-shell .ap-import-form { margin: 0 0 24px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 8px; }
+.ap-shell .ap-import-form { margin: 0 0 24px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
 .ap-shell .ap-import-form > label { display: block; font-weight: 600; }
 .ap-shell .ap-import-form > p { margin: 8px 0 12px; font-size: 14px; }
 .ap-shell .ap-import-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -81,7 +81,7 @@ html {
 
 .ap-shell .ap-selection-row { flex-wrap: wrap; gap: 12px; }
 
-.ap-shell .ap-scheduled-status { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; color: #166534; font-size: 14px; }
+.ap-shell .ap-scheduled-status { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; color: #1b5e2f; font-size: 14px; }
 .ap-shell .ap-scheduled-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .ap-shell .ap-calendar-shortcut { padding: 6px 10px; font-size: 13px; white-space: nowrap; }
 

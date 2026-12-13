@@ -8,12 +8,12 @@ namespace TravelPlanner.Controllers;
 [Route("api/[controller]")]
 public class BudgetController : ControllerBase
 {
-    private readonly BudgetService _budgetService;
+    private readonly IBudgetService _budgetService;
     private readonly SettlementService _settlementService;
     private readonly SummaryService _summaryService;
 
     public BudgetController(
-        BudgetService budgetService,
+        IBudgetService budgetService,
         SettlementService settlementService,
         SummaryService summaryService)
     {
