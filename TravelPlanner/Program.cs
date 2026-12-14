@@ -32,6 +32,7 @@ builder.Services.AddExceptionHandler<VersionNotFoundExceptionHandler>();
 builder.Services.AddDbContext<TravelPlannerDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 builder.Services.AddScoped<TripService>();
+builder.Services.AddScoped<ITripService>(services => services.GetRequiredService<TripService>());
 builder.Services.AddScoped<ITripSummarySource>(services =>
     services.GetRequiredService<TripService>());
 builder.Services.AddScoped<ActivityService>();
@@ -51,6 +52,7 @@ builder.Services.AddScoped<SummaryService>();
 builder.Services.AddScoped<ActivityImportService>();
 builder.Services.AddScoped<IPDFExportService, PDFExportService>();
 builder.Services.AddScoped<TripVersionService>();
+builder.Services.AddScoped<ITripVersionService>(services => services.GetRequiredService<TripVersionService>());
 builder.Services.AddSingleton<IVisitScheduler, VisitScheduler>();
 builder.Services.AddScoped<DayPlanningService>();
 builder.Services.AddScoped<PlanService>();

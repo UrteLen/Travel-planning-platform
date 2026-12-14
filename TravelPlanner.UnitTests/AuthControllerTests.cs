@@ -1,10 +1,11 @@
+using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using TravelPlanner.Controllers;
-using TravelPlanner.Data;
 using TravelPlanner.Exceptions;
 using TravelPlanner.Models;
 using TravelPlanner.Requests;
@@ -15,103 +16,116 @@ namespace TravelPlanner.UnitTests;
 
 public class AuthControllerTests
 {
-    private sealed class FakeTokenService : ITokenService
-    {
-        public string CreateToken(User user) => $"token-for-{user.Email}";
-    }
+    private readonly IUserService _userService = Substitute.For<IUserService>();
+    private readonly ITokenService _tokenService = Substitute.For<ITokenService>();
+    private readonly AuthController _controller;
 
-    private static AuthController CreateController(TravelPlannerDbContext? db)
+    public AuthControllerTests()
     {
-        UserService userService = db is null
-            ? null!
-            : new UserService(db, new PasswordHasher<User>(), new LoginAttemptTracker(TimeProvider.System));
-
-        return new AuthController(userService, new FakeTokenService())
+        _controller = new AuthController(_userService, _tokenService)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
     }
+
+    private static User CreateUser() => new()
+    {
+        Email = "user@example.com",
+        DisplayName = "Test User"
+    };
 
     [Theory]
     [InlineData("", "Name", "Password123!")]
     [InlineData("  ", "Name", "Password123!")]
     [InlineData("a@b.c", "", "Password123!")]
     [InlineData("a@b.c", "Name", "short")]
-    public async Task RegisterAsync_WithInvalidInput_ReturnsBadRequest(string email, string name, string password)
+    [InlineData("a@b.c", "Name", null)]
+    public async Task RegisterAsync_WithInvalidInput_ReturnsBadRequestAndDoesNotCallTheService(
+        string email, string name, string? password)
     {
-        var controller = CreateController(null);
-
-        var result = await controller.RegisterAsync(new RegisterRequest(email, name, password));
+        var result = await _controller.RegisterAsync(new RegisterRequest(email, name, password!));
 
         Assert.IsType<BadRequestObjectResult>(result);
-    }
-
-    [Fact]
-    public async Task RegisterAsync_WithoutPassword_ReturnsBadRequest()
-    {
-        var controller = CreateController(null);
-
-        var result = await controller.RegisterAsync(new RegisterRequest("a@b.c", "Name", null!));
-
-        Assert.IsType<BadRequestObjectResult>(result);
+        await _userService.DidNotReceiveWithAnyArgs().RegisterAsync(default!, default!, default!);
     }
 
     [Fact]
     public async Task RegisterAsync_WithValidInput_ReturnsTokenAndUser()
     {
-        using var db = TestDb.Create();
-        var controller = CreateController(db);
+        var user = CreateUser();
+        _userService.RegisterAsync("user@example.com", "Test User", "Password123!").Returns(user);
+        _tokenService.CreateToken(user).Returns("test-token");
 
-        var result = await controller.RegisterAsync(new RegisterRequest("new@example.com", "New User", "Password123!"));
+        var result = await _controller.RegisterAsync(
+            new RegisterRequest("user@example.com", "Test User", "Password123!"));
 
-        var ok = Assert.IsType<OkObjectResult>(result);
-        var auth = Assert.IsType<AuthResponse>(ok.Value);
-        Assert.Equal("token-for-new@example.com", auth.Token);
-        Assert.Equal("New User", auth.DisplayName);
-        Assert.NotEqual(Guid.Empty, auth.UserId);
+        var auth = Assert.IsType<AuthResponse>(Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Equal("test-token", auth.Token);
+        Assert.Equal(user.Id, auth.UserId);
+        Assert.Equal("Test User", auth.DisplayName);
     }
 
     [Fact]
-    public async Task LoginAsync_WithCorrectCredentials_ReturnsTokenAndUser()
+    public async Task RegisterAsync_WhenEmailIsTaken_LetsTheExceptionBubbleUpToTheHandler()
     {
-        using var db = TestDb.Create();
-        var controller = CreateController(db);
-        await controller.RegisterAsync(new RegisterRequest("new@example.com", "New User", "Password123!"));
+        _userService.RegisterAsync(default!, default!, default!).ThrowsAsyncForAnyArgs(
+            new EmailAlreadyRegisteredException("user@example.com"));
 
-        var result = await controller.LoginAsync(new LoginRequest("new@example.com", "Password123!"));
-
-        var ok = Assert.IsType<OkObjectResult>(result);
-        var auth = Assert.IsType<AuthResponse>(ok.Value);
-        Assert.Equal("token-for-new@example.com", auth.Token);
+        await Assert.ThrowsAsync<EmailAlreadyRegisteredException>(() =>
+            _controller.RegisterAsync(new RegisterRequest("user@example.com", "Test User", "Password123!")));
     }
 
     [Fact]
-    public async Task LoginAsync_WithWrongPassword_LetsTheExceptionBubbleUpToTheHandler()
+    public async Task LoginAsync_PassesTheClientAddressToTheService()
     {
-        using var db = TestDb.Create();
-        var controller = CreateController(db);
-        await controller.RegisterAsync(new RegisterRequest("new@example.com", "New User", "Password123!"));
+        var user = CreateUser();
+        _controller.ControllerContext.HttpContext.Connection.RemoteIpAddress = IPAddress.Parse("10.0.0.5");
+        _userService.LoginAsync("user@example.com", "Password123!", "10.0.0.5").Returns(user);
+        _tokenService.CreateToken(user).Returns("test-token");
 
-        await Assert.ThrowsAsync<InvalidCredentialsException>(
-            () => controller.LoginAsync(new LoginRequest("new@example.com", "wrong-password")));
+        var result = await _controller.LoginAsync(new LoginRequest("user@example.com", "Password123!"));
+
+        var auth = Assert.IsType<AuthResponse>(Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Equal("test-token", auth.Token);
+        await _userService.Received(1).LoginAsync("user@example.com", "Password123!", "10.0.0.5");
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithoutClientAddress_UsesUnknown()
+    {
+        _userService.LoginAsync(default!, default!, default!).ReturnsForAnyArgs(CreateUser());
+
+        await _controller.LoginAsync(new LoginRequest("user@example.com", "Password123!"));
+
+        await _userService.Received(1).LoginAsync("user@example.com", "Password123!", "unknown");
+    }
+
+    [Fact]
+    public async Task LoginAsync_WhenCredentialsAreWrong_DoesNotCreateAToken()
+    {
+        _userService.LoginAsync(default!, default!, default!).ThrowsAsyncForAnyArgs(
+            new InvalidCredentialsException());
+
+        await Assert.ThrowsAsync<InvalidCredentialsException>(() =>
+            _controller.LoginAsync(new LoginRequest("user@example.com", "wrong")));
+
+        _tokenService.DidNotReceiveWithAnyArgs().CreateToken(default!);
     }
 
     [Fact]
     public void Me_ReturnsTheClaimsFromTheToken()
     {
-        var controller = CreateController(null);
         var identity = new ClaimsIdentity(new[]
         {
             new Claim("sub", "user-id-1"),
             new Claim("email", "user@example.com"),
             new Claim("name", "Test User")
         }, "test");
-        controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(identity);
+        _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(identity);
 
-        var result = controller.Me();
+        var result = _controller.Me();
 
-        var ok = Assert.IsType<OkObjectResult>(result);
-        var json = JsonSerializer.Serialize(ok.Value);
+        var json = JsonSerializer.Serialize(Assert.IsType<OkObjectResult>(result).Value);
         Assert.Contains("user-id-1", json);
         Assert.Contains("user@example.com", json);
         Assert.Contains("Test User", json);

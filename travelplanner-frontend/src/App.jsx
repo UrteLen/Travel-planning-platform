@@ -10,11 +10,27 @@ import ChecklistPanel from './components/ChecklistPanel';
 import { readError } from './apiError';
 import HelpTip from './components/HelpTip';
 import AuthPanel from './components/AuthPanel';
+import TripMenu from './components/TripMenu';
+import CategoryBars from './components/CategoryBars';
 import { getAuth, saveAuth, clearAuth, installAuthFetch } from './auth';
 const API_BASE = import.meta.env.VITE_API_URL
   ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
   : 'https://localhost:7157/api';
 installAuthFetch(API_BASE);
+
+const TAB_ITEMS = [
+  { id: 'overview', label: 'Home' },
+  { id: 'participants', label: 'People' },
+  { id: 'categories', label: 'Budget limits' },
+  { id: 'expenses', label: 'Expenses' },
+  { id: 'activities', label: 'Things to do' },
+  { id: 'itinerary', label: 'Route generator' },
+  { id: 'calendar', label: 'Calendar' },
+  { id: 'settlements', label: 'Who owes who' },
+  { id: 'checklist', label: 'Packing list' },
+  { id: 'history', label: 'Changes' },
+  { id: 'summary', label: 'Summary & PDF' }
+];
 
 export default function App() {
   const [currentTrip, setCurrentTrip] = useState(null);
@@ -22,6 +38,7 @@ export default function App() {
   const [activeParticipantId, setActiveParticipantId] = useState('');
   const [scheduleRevision, setScheduleRevision] = useState(0);
   const [calendarFocus, setCalendarFocus] = useState('');
+  const [codeCopied, setCodeCopied] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -480,154 +497,216 @@ async function handleGeneratePlan(e) {
   const totalPlanned = categoryResults ? categoryResults.reduce((acc, r) => acc + r.limit, 0) : Object.values(categoryLimits).reduce((a, b) => a + Number(b), 0);
   const costPerPerson = summary?.costPerPerson ?? 0;
   if (!authChecked) {
-    return <div className="container"><p className="text-muted">Checking your session...</p></div>;
+    return <div className="page"><p className="text-muted">Checking your session...</p></div>;
   }
   if (!auth) {
-        return <AuthPanel apiBase={API_BASE} onAuth={a => { sessionRef.current += 1; saveAuth(a); setAuthState(a); }} />;
+    return <AuthPanel apiBase={API_BASE} onAuth={a => { sessionRef.current += 1; saveAuth(a); setAuthState(a); }} />;
   }
+
+  function copyInviteCode() {
+    const text = `Join my trip "${currentTrip.name}" in Travel Planner with the code ${currentTrip.inviteCode}`;
+    const done = () => {
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 2500);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => {
+        setErrorMessage(`Could not copy automatically. The invite code is ${currentTrip.inviteCode}.`);
+      });
+    } else {
+      setErrorMessage(`The invite code is ${currentTrip.inviteCode}.`);
+    }
+  }
+
+  const header = (
+    <header className="site-header">
+      <button type="button" className="brand" onClick={() => setCurrentTrip(null)}>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 3 3 10.5l7 3 3 7z" /></svg>
+        Travel Planner
+      </button>
+      <div className="header-actions">
+        <span>{auth.displayName}</span>
+        {currentTrip && <button type="button" className="btn-light" onClick={() => setCurrentTrip(null)}>My trips</button>}
+        <button type="button" className="btn-light" onClick={logout}>Log out</button>
+      </div>
+    </header>
+  );
+
   if (!currentTrip) {
     return (
-      <div className="container">
-        <h1>Travel Planner</h1>
-        <p className="subtitle">Organize group trips, track expenses, and build optimized itineraries easily.</p>
-        <p className="trip-meta">Signed in as <strong>{auth.displayName}</strong> <button onClick={logout} className="btn-secondary">Log out</button></p>
+      <>
+        {header}
+        <main className="page">
+          <div>
+            <h1 className="greeting">Hey {auth.displayName}, where to next?</h1>
+            <p className="subtitle">Pick up a trip you already have, or start a new one with friends.</p>
+          </div>
 
-        <div className="card">
-          <h2>My account: {auth.displayName}</h2>
-          {lastTrip && (
-            <p>
-              <button className="btn-primary" onClick={() => openMyTrip(lastTrip.id, lastTrip.participantId)}>
-                Continue: {lastTrip.name}
-              </button>
-            </p>
-          )}
-          {myTripsError ? (
-            <p className="text-muted">
-              Could not load your trips: {myTripsError}{' '}
-              <button className="btn-secondary" onClick={() => {
-                setMyTrips(null);
-                setMyTripsError('');
-                setMyTripsReload(n => n + 1);
-              }}>Retry</button>
-            </p>
-          ) : myTrips === null ? (
-            <p className="text-muted">Loading your trips...</p>
-          ) : myTrips.length === 0 ? (
-            <p className="text-muted">You have no trips yet. Create one below or join with an invite code.</p>
-          ) : (
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-              {myTrips.map(t => (
-                <li key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid #e5e5e5' }}>
-                  <span>
-                    <strong>{t.name}</strong> – {t.destination}
-                    <br />
+          <section className="card">
+            <h2>Your trips</h2>
+            {lastTrip && (
+              <p style={{ marginBottom: 16 }}>
+                <button className="btn-primary" onClick={() => openMyTrip(lastTrip.id, lastTrip.participantId)}>
+                  Continue: {lastTrip.name}
+                </button>
+              </p>
+            )}
+            {myTripsError ? (
+              <p className="text-muted">
+                Could not load your trips: {myTripsError}{' '}
+                <button className="btn-secondary" onClick={() => {
+                  setMyTrips(null);
+                  setMyTripsError('');
+                  setMyTripsReload(n => n + 1);
+                }}>Retry</button>
+              </p>
+            ) : myTrips === null ? (
+              <p className="text-muted">Loading your trips...</p>
+            ) : myTrips.length === 0 ? (
+              <p className="empty-state">You have no trips yet. Plan one below or join your friends with an invite code.</p>
+            ) : (
+              <div className="trip-cards">
+                {myTrips.map(t => (
+                  <div key={t.id} className="trip-card">
+                    <span className="trip-card-name">{t.name}</span>
+                    <span>{t.destination}</span>
                     <span className="text-muted">{t.startDate.slice(0, 10)} → {t.endDate.slice(0, 10)} · {t.role} · code {t.inviteCode}</span>
-                  </span>
-                  <button className="btn-secondary" onClick={() => openMyTrip(t.id, t.participantId)}>Open</button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-           {errorMessage && (
-     <div className={`error-banner ${errorMessage.startsWith('Warning') ? 'is-warning' : ''}`} role="alert">
-       {errorMessage}
-     </div>
-   )}
-        <div className="card">
-          <h2>Create New Trip</h2>
-          <form onSubmit={handleCreateTrip} className="form-grid">
-            <label className="form-field">Trip Name<input  value={createForm.name} onChange={e => setCreateForm({...createForm, name: e.target.value})} required /></label>
-            <label className="form-field">Destination<input  value={createForm.destination} onChange={e => setCreateForm({...createForm, destination: e.target.value})} required /></label>
-            <label className="form-field">Start Date<input type="date" min={today} max="2100-12-31" value={createForm.startDate} onChange={e => setCreateForm({...createForm, startDate: e.target.value})} required /></label>
-            <label className="form-field">End Date<input type="date" min={createForm.startDate || today} max="2100-12-31" value={createForm.endDate} onChange={e => setCreateForm({...createForm, endDate: e.target.value})} required /></label>
-            <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Creating...' : 'Create Trip'}</button>
-          </form>
-        </div>
+                    <button className="btn-primary" onClick={() => openMyTrip(t.id, t.participantId)}>Open</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
-        <div className="card">
-          <h2>Join Existing Trip</h2>
-          <form onSubmit={handleJoinTrip} className="form-grid">
-            <label className="form-field">Invite Code (6 characters)<input  value={joinForm.inviteCode} onChange={e => setJoinForm({...joinForm, inviteCode: e.target.value})} required /></label>
-            <button type="submit" className="btn-secondary" disabled={loading}>{loading ? 'Joining...' : 'Join Trip'}</button>
-          </form>
-        </div>
-      </div>
+          {errorMessage && (
+            <div className={`error-banner ${errorMessage.startsWith('Warning') ? 'is-warning' : ''}`} role="alert">
+              {errorMessage}
+            </div>
+          )}
+
+          <div className="two-col">
+            <section className="card">
+              <h2>Plan a new trip</h2>
+              <form onSubmit={handleCreateTrip} className="form-grid">
+                <label className="form-field">Trip name<input  value={createForm.name} onChange={e => setCreateForm({...createForm, name: e.target.value})} required /></label>
+                <label className="form-field">Destination<input  value={createForm.destination} onChange={e => setCreateForm({...createForm, destination: e.target.value})} required /></label>
+                <label className="form-field">Start date<input type="date" min={today} max="2100-12-31" value={createForm.startDate} onChange={e => setCreateForm({...createForm, startDate: e.target.value})} required /></label>
+                <label className="form-field">End date<input type="date" min={createForm.startDate || today} max="2100-12-31" value={createForm.endDate} onChange={e => setCreateForm({...createForm, endDate: e.target.value})} required /></label>
+                <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Creating...' : 'Create trip'}</button>
+              </form>
+            </section>
+
+            <section className="card">
+              <h2>Join your friends</h2>
+              <form onSubmit={handleJoinTrip} className="form-grid">
+                <label className="form-field">Invite code (6 characters)<input  value={joinForm.inviteCode} onChange={e => setJoinForm({...joinForm, inviteCode: e.target.value})} required /></label>
+                <button type="submit" className="btn-outline" disabled={loading}>{loading ? 'Joining...' : 'Join trip'}</button>
+              </form>
+            </section>
+          </div>
+        </main>
+      </>
     );
   }
 
-
-
   return (
-    <div className="container">
-      <div className="header-bar">
-        <div>
-          <h1>{currentTrip.name}</h1>
-          <p className="trip-meta">Destination: <strong>{currentTrip.destination}</strong> | Invite Code: <span className="code-badge">{currentTrip.inviteCode}</span></p>
-        </div>
-          <div>
-            <span className="trip-meta">Signed in as <strong>{auth.displayName}</strong></span>{' '}
-            <button onClick={() => setCurrentTrip(null)} className="btn-secondary">Switch Trip</button>{' '}
-            <button onClick={logout} className="btn-secondary">Log out</button>
+    <>
+      {header}
+      <main className="page">
+        <section className="trip-bar">
+          <div className="trip-bar-left">
+            <TripMenu
+              items={TAB_ITEMS}
+              active={activeTab}
+              onSelect={id => { setActiveTab(id); setErrorMessage(''); }}
+            />
+            <div className="trip-id">
+              <div className="avatars" aria-hidden="true">
+                {participantsList.slice(0, 4).map((p, i) => (
+                  <span key={p.id} className={`avatar c${i % 4}`}>{(p.name || '?').slice(0, 1).toUpperCase()}</span>
+                ))}
+              </div>
+              <div>
+                <div className="trip-title">{currentTrip.name}</div>
+                <div className="trip-meta">{currentTrip.destination} · {participantsList.length} {participantsList.length === 1 ? 'traveller' : 'travellers'}</div>
+              </div>
+            </div>
           </div>
-      </div>
+          <div className="trip-bar-right">
+            <span className="code-badge">CODE {currentTrip.inviteCode}</span>
+            <button type="button" className="btn-primary" onClick={copyInviteCode}>{codeCopied ? 'Copied!' : 'Invite friends'}</button>
+            <button type="button" className="btn-outline" onClick={() => { setActiveTab('summary'); setErrorMessage(''); }}>Open PDF summary</button>
+          </div>
+        </section>
 
-      {errorMessage && <div className="error-banner">{errorMessage}</div>}
+        {errorMessage && <div className="error-banner" role="alert">{errorMessage}</div>}
 
-      <div className="tabs">
-        {['overview', 'participants', 'categories', 'expenses', 'activities', 'itinerary', 'calendar', 'settlements', 'checklist', 'history', 'summary'].map(tab => (
-          <button
-            key={tab}
-            onClick={() => { setActiveTab(tab); setErrorMessage(''); }}
-            className={`tab-btn ${activeTab === tab ? 'active' : ''}`}
-          >
-            {tab === 'categories' ? 'Budget Limits' : tab === 'itinerary' ? 'Route Generator' : tab}
-          </button>
-        ))}
-      </div>
-
-      <div className="card content-card">
+        <div className="card content-card">
         {activeTab === 'overview' && (
           <div>
-            <h2>Trip Overview</h2>
-              {summary ? (
+            <h2>Trip overview</h2>
+            {summary ? (
               <div className="stats-grid">
                 <div className="stat-box">
-                  <h3>Total Planned Budget</h3>
+                  <h3>Total planned budget</h3>
                   <p className="stat-value">€{totalPlanned.toFixed(2)}</p>
                 </div>
                 <div className="stat-box">
-                  <h3>Total Actual Spend</h3>
+                  <h3>Spent so far</h3>
                   <p className="stat-value">€{totalSpent.toFixed(2)}</p>
                 </div>
                 <div className="stat-box">
-                  <h3>Cost Per Person</h3>
+                  <h3>Cost per person</h3>
                   <p className="stat-value">€{costPerPerson.toFixed(2)}</p>
                 </div>
               </div>
             ) : <p className="text-muted">Loading authoritative budget summary from server...</p>}
+            <CategoryBars results={categoryResults} />
             <BudgetAlerts results={categoryResults} expenses={expensesList} />
-            <div className="overview-actions overview-shortcuts">
-              <button type="button" className="btn-secondary" onClick={() => setActiveTab('activities')}>Manage Activities</button>
-              <button type="button" className="btn-secondary" onClick={() => setActiveTab('calendar')}>Open Calendar</button>
-              <button type="button" className="btn-secondary" onClick={() => setActiveTab('categories')}>Set Budget Limits</button>
+            <div className="stats-grid">
+              <div className="stat-box">
+                <h3>Coming up</h3>
+                {planResult.length > 0 ? (
+                  <>
+                    <p className="next-up">{planResult[0].name}</p>
+                    <p className="text-muted">
+                      {new Date(planResult[0].arrivalTime).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit', hour12: false })}
+                    </p>
+                  </>
+                ) : <p className="text-muted">Nothing planned yet.</p>}
+                <div className="overview-actions">
+                  <button type="button" className="btn-outline" onClick={() => setActiveTab(planResult.length > 0 ? 'calendar' : 'activities')}>
+                    {planResult.length > 0 ? 'See the plan' : 'Add things to do'}
+                  </button>
+                </div>
+              </div>
+              <div className="stat-box">
+                <h3>Who owes who</h3>
+                <p className="text-muted">See the fewest payments needed to settle up.</p>
+                <div className="overview-actions">
+                  <button type="button" className="btn-outline" onClick={() => setActiveTab('settlements')}>Open balances</button>
+                </div>
+              </div>
             </div>
           </div>
         )}
 
         {activeTab === 'participants' && (
           <div>
-            <h2>Participants ({participantsList.length})</h2>
-            <ul className="list">
-              {participantsList.map(p => (
+            <h2>People ({participantsList.length})</h2>
+            <ul className="list people-list">
+              {participantsList.map((p, i) => (
                 <li key={p.id} className="list-item">
-                  <span><strong>{p.name}</strong> ({p.role})</span>
+                  <span className="person">
+                    <span className={`avatar c${i % 4}`}>{(p.name || '?').slice(0, 1).toUpperCase()}</span>
+                    <span><strong>{p.name}</strong> <span className="text-muted">({p.role})</span></span>
+                  </span>
                 </li>
               ))}
             </ul>
             <form onSubmit={handleAddParticipant} className="participant-form">
-              <label className="form-field">New Participant Name<input  value={newParticipantName} onChange={e => setNewParticipantName(e.target.value)} required /></label>
-              <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Adding...' : 'Add Participant'}</button>
+              <label className="form-field">New participant name<input  value={newParticipantName} onChange={e => setNewParticipantName(e.target.value)} required /></label>
+              <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Adding...' : 'Add participant'}</button>
             </form>
           </div>
         )}
@@ -655,30 +734,7 @@ async function handleGeneratePlan(e) {
             <div>
               <h3>Spent vs Limit & Status</h3>
               {categoryResults ? (
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Category</th>
-                      <th>Limit</th>
-                      <th>Spent</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {categoryResults.map(r => (
-                      <tr key={r.category}>
-                        <td><strong>{r.category}</strong></td>
-                        <td>€{r.limit.toFixed(2)}</td>
-                        <td>€{r.actualSpent.toFixed(2)}</td>
-                        <td>
-                          <span className={`badge ${r.status.toLowerCase()}`}>
-                            {r.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <CategoryBars results={categoryResults} />
               ) : <p className="text-muted">Loading authoritative category status...</p>}
             </div>
           </div>
@@ -722,30 +778,7 @@ async function handleGeneratePlan(e) {
             <div style={{ marginBottom: '30px' }}>
               <h3>Category Spending Summary</h3>
               {categoryResults ? (
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Category</th>
-                      <th>Limit</th>
-                      <th>Total Spent</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {categoryResults.map(r => (
-                      <tr key={r.category}>
-                        <td><strong>{r.category}</strong></td>
-                        <td>€{r.limit.toFixed(2)}</td>
-                        <td>€{r.actualSpent.toFixed(2)}</td>
-                        <td>
-                          <span className={`badge ${r.status.toLowerCase()}`}>
-                            {r.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <CategoryBars results={categoryResults} />
               ) : <p className="text-muted">Loading authoritative category summary...</p>}
             </div>
 
@@ -862,7 +895,8 @@ async function handleGeneratePlan(e) {
         {activeTab === 'checklist' && (
           <ChecklistPanel apiBase={API_BASE} trip={currentTrip} />
         )}
-      </div>
-    </div>
+        </div>
+      </main>
+    </>
   );
 }
