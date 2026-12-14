@@ -22,7 +22,6 @@ public class RecommendationsController : ControllerBase
         [FromQuery] double? latitude,
         [FromQuery] double? longitude,
         [FromQuery] RecommendationCategory? category,
-        [FromQuery] double? minRating,
         CancellationToken cancellationToken)
     {
         if (latitude is null || longitude is null || category is null)
@@ -36,7 +35,6 @@ public class RecommendationsController : ControllerBase
                 latitude.Value,
                 longitude.Value,
                 category.Value,
-                minRating,
                 cancellationToken);
 
             return Ok(places);

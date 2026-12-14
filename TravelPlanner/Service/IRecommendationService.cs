@@ -19,6 +19,5 @@ public interface IRecommendationService
         double latitude,
         double longitude,
         RecommendationCategory category,
-        double? minRating,
         CancellationToken cancellationToken);
 }

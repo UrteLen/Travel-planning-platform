@@ -61,6 +61,7 @@ builder.Services.AddScoped<ChecklistService>();
 builder.Services.AddExceptionHandler<ChecklistExceptionHandler>();
 builder.Services.AddExceptionHandler<PlacesExceptionHandler>();
 builder.Services.AddScoped<IRecommendationService, RecommendationService>();
+builder.Services.AddHttpClient<IGooglePlacesClient, GooglePlacesClient>(client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddExceptionHandler<AuthExceptionHandler>();
 builder.Services.AddSingleton(TimeProvider.System);

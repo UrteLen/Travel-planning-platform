@@ -48,7 +48,6 @@ public class RecommendationService : IRecommendationService
         double latitude,
         double longitude,
         RecommendationCategory category,
-        double? minRating,
         CancellationToken cancellationToken)
     {
         if (latitude is < -90 or > 90 || longitude is < -180 or > 180)
@@ -61,11 +60,6 @@ public class RecommendationService : IRecommendationService
             throw new ArgumentException("Unknown recommendation category.");
         }
 
-        if (minRating is < 0 or > 5)
-        {
-            throw new ArgumentException("Minimum rating must be between 0 and 5.");
-        }
-
         var places = await _placesClient.SearchPlacesAsync(
             category.ToSearchText(),
             latitude,
@@ -74,7 +68,6 @@ public class RecommendationService : IRecommendationService
             cancellationToken);
 
         return places
-            .Where(place => minRating is null || place.Rating >= minRating)
             .OrderByDescending(place => place.Rating ?? 0)
             .ThenByDescending(place => place.RatingCount ?? 0)
             .ThenBy(place => place.Name)
