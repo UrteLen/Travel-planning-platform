@@ -2,7 +2,7 @@ using TravelPlanner.Models;
 
 namespace TravelPlanner.Service;
 
-public class VisitScheduler
+public class VisitScheduler : IVisitScheduler
 {
     public bool TrySchedule(DateTime arrival, Place place, out DateTime start, out DateTime end)
     {

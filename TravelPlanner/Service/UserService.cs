@@ -7,16 +7,16 @@ using Npgsql;
 
 namespace TravelPlanner.Service;
 
-public class UserService
+public class UserService : IUserService
 {
     private readonly TravelPlannerDbContext _db;
     private readonly IPasswordHasher<User> _passwordHasher;
-    private readonly LoginAttemptTracker _loginAttempts;
+    private readonly ILoginAttemptTracker _loginAttempts;
 
     public UserService(
         TravelPlannerDbContext db,
         IPasswordHasher<User> passwordHasher,
-        LoginAttemptTracker loginAttempts)
+        ILoginAttemptTracker loginAttempts)
     {
         _db = db;
         _passwordHasher = passwordHasher;

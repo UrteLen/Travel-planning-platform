@@ -67,41 +67,35 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
       ) : rows.length === 0 ? (
         <p className="text-muted">No versions yet.</p>
       ) : (
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Version</th>
-              <th>When</th>
-              <th>Changed by</th>
-              <th>Note</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((v, index) => (
-              <tr key={v.versionNumber}>
-                <td>
-                  <strong>v{v.versionNumber}</strong>
-                  {index === 0 && <span className="badge ok" style={{ marginLeft: 8 }}>latest</span>}
-                </td>
-                <td>{new Date(v.timestamp).toLocaleString()}</td>
-                <td>{v.changedBy}</td>
-                <td>{v.restoredFromVersion ? `Restored from v${v.restoredFromVersion}` : ''}</td>
-                <td>
-                  {index !== 0 && (
-                    <button
-                      className="btn-secondary"
-                      disabled={busyVersion !== null}
-                      onClick={() => restore(v.versionNumber)}
-                    >
-                      {busyVersion === v.versionNumber ? 'Restoring...' : 'Restore'}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="version-list">
+          {rows.map((v, index) => (
+            <div key={v.versionNumber} className={`version-card ${index === 0 ? 'current' : ''}`}>
+              <div className="version-info">
+                <div className="version-title">
+                  Version {v.versionNumber}
+                  {index === 0 && <span className="version-now">Now</span>}
+                </div>
+                <div className="version-meta">
+                  <strong>{v.changedBy}</strong>
+                     {v.description
+                    ? ` · ${v.description}`
+                    : (v.restoredFromVersion ? ` · Restored from v${v.restoredFromVersion}` : '')}
+                  {` · ${new Date(v.timestamp).toLocaleString()}`}
+                </div>
+              </div>
+              {index !== 0 && (
+                <button
+                  type="button"
+                  className="btn-outline"
+                  disabled={busyVersion !== null}
+                  onClick={() => restore(v.versionNumber)}
+                >
+                  {busyVersion === v.versionNumber ? 'Going back...' : 'Go back to this'}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

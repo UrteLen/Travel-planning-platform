@@ -6,11 +6,11 @@ namespace TravelPlanner.Service;
 
 public class SettlementService
 {
-    private readonly BudgetService _budgetService;
+    private readonly IBudgetService _budgetService;
     private readonly TripService _tripService;
 
     public SettlementService(
-        BudgetService budgetService,
+        IBudgetService budgetService,
         TripService tripService)
     {
         _budgetService = budgetService;
@@ -103,7 +103,7 @@ public class SettlementService
 
     private static string GetParticipantName(Trip trip, Guid participantId)
     {
-        var participant = trip.Participants.FirstOrDefault(candidate => candidate.Id == participantId);
+        var participant = trip.Participants.FindById(participantId);
         return participant?.Name ?? "Unknown participant";
     }
 }

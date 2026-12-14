@@ -12,10 +12,10 @@ public class AuthController : ControllerBase
 {
     private const int MinPasswordLength = 8;
 
-    private readonly UserService _userService;
+    private readonly IUserService _userService;
     private readonly ITokenService _tokenService;
 
-    public AuthController(UserService userService, ITokenService tokenService)
+    public AuthController(IUserService userService, ITokenService tokenService)
     {
         _userService = userService;
         _tokenService = tokenService;

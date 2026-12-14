@@ -5,7 +5,7 @@ using TravelPlanner.Models;
 
 namespace TravelPlanner.Service;
 
-public class TripService
+public class TripService : ITripSummarySource, ITripService
 {
     private readonly TravelPlannerDbContext _db;
 
