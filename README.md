@@ -119,3 +119,15 @@ npm run dev
 
 Vite prepares the local certificate files automatically. Certificates and private
 keys stay outside the repository and must not be committed or shared.
+
+### Google Places API key
+
+The Recommendations tab uses Google Places API (New). Without a key the rest of the app works, and recommendations return "not configured".
+
+Ask a teammate for the team key, or create your own in Google Cloud (enable Places API (New) and create an API key). Save it as a user secret, and never commit it:
+
+```sh
+dotnet user-secrets set "GooglePlaces:ApiKey" "YOUR_KEY" --project TravelPlanner
+```
+
+Restart the API afterwards. On a deployed backend use the environment variable `GooglePlaces__ApiKey`.
