@@ -10,9 +10,9 @@ namespace TravelPlanner.Controllers;
 [Route("api/recommendations")]
 public class RecommendationsController : ControllerBase
 {
-    private readonly RecommendationService _recommendationService;
+    private readonly IRecommendationService _recommendationService;
 
-    public RecommendationsController(RecommendationService recommendationService)
+    public RecommendationsController(IRecommendationService recommendationService)
     {
         _recommendationService = recommendationService;
     }
@@ -22,6 +22,7 @@ public class RecommendationsController : ControllerBase
         [FromQuery] double? latitude,
         [FromQuery] double? longitude,
         [FromQuery] RecommendationCategory? category,
+        [FromQuery] double? minRating,
         CancellationToken cancellationToken)
     {
         if (latitude is null || longitude is null || category is null)
@@ -35,6 +36,7 @@ public class RecommendationsController : ControllerBase
                 latitude.Value,
                 longitude.Value,
                 category.Value,
+                minRating,
                 cancellationToken);
 
             return Ok(places);

@@ -30,7 +30,7 @@ public class RecommendationServiceTests
         _client.Places.Add(CreatePlace("C", null, null));
         _client.Places.Add(CreatePlace("D", 4.5, 100));
 
-        var result = await _service.GetRecommendationsAsync(54.68, 25.28, RecommendationCategory.Food, Token);
+        var result = await _service.GetRecommendationsAsync(54.68, 25.28, RecommendationCategory.Food, null, Token);
 
         Assert.Equal(new[] { "B", "D", "A", "C" }, result.Select(place => place.Name));
     }
@@ -38,7 +38,7 @@ public class RecommendationServiceTests
     [Fact]
     public async Task GetRecommendationsAsync_SearchesWithTheTextOfTheCategory()
     {
-        await _service.GetRecommendationsAsync(54.68, 25.28, RecommendationCategory.Accommodation, Token);
+        await _service.GetRecommendationsAsync(54.68, 25.28, RecommendationCategory.Accommodation, null, Token);
 
         Assert.Equal("hotels", _client.LastTextQuery);
     }
@@ -47,16 +47,16 @@ public class RecommendationServiceTests
     public async Task GetRecommendationsAsync_WhenCoordinatesAreOutOfRange_ThrowsArgumentException()
     {
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.GetRecommendationsAsync(95, 25.28, RecommendationCategory.Food, Token));
+            _service.GetRecommendationsAsync(95, 25.28, RecommendationCategory.Food, null, Token));
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.GetRecommendationsAsync(54.68, 200, RecommendationCategory.Food, Token));
+            _service.GetRecommendationsAsync(54.68, 200, RecommendationCategory.Food, null, Token));
     }
 
     [Fact]
     public async Task GetRecommendationsAsync_WhenCategoryIsUnknown_ThrowsArgumentException()
     {
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.GetRecommendationsAsync(54.68, 25.28, (RecommendationCategory)99, Token));
+            _service.GetRecommendationsAsync(54.68, 25.28, (RecommendationCategory)99, null, Token));
     }
 
     [Fact]
@@ -98,6 +98,28 @@ public class RecommendationServiceTests
     public void ToSearchText_WhenCategoryIsUnknown_ThrowsArgumentOutOfRangeException()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => ((RecommendationCategory)99).ToSearchText());
+    }
+
+    [Fact]
+    public async Task GetRecommendationsAsync_WithMinRating_KeepsOnlyPlacesWithEnoughRating()
+    {
+        _client.Places.Add(CreatePlace("Low", 3.9, 10));
+        _client.Places.Add(CreatePlace("Edge", 4.0, 10));
+        _client.Places.Add(CreatePlace("High", 4.7, 10));
+        _client.Places.Add(CreatePlace("Unrated", null, null));
+
+        var result = await _service.GetRecommendationsAsync(54.68, 25.28, RecommendationCategory.Food, 4.0, Token);
+
+        Assert.Equal(new[] { "High", "Edge" }, result.Select(place => place.Name));
+    }
+
+    [Theory]
+    [InlineData(-0.1)]
+    [InlineData(5.1)]
+    public async Task GetRecommendationsAsync_WhenMinRatingIsOutOfRange_ThrowsArgumentException(double minRating)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _service.GetRecommendationsAsync(54.68, 25.28, RecommendationCategory.Food, minRating, Token));
     }
 
     private sealed class FakePlacesClient : IGooglePlacesClient
