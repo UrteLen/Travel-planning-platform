@@ -26,14 +26,18 @@ public class VotingControllerTests
     [Fact]
     public async Task VoteAsync_WhenVoteIsRecorded_ReturnsOk()
     {
+        var tripId = Guid.NewGuid();
+        var activityId = Guid.NewGuid();
+        var participantId = Guid.NewGuid();
         var service = Substitute.For<IActivityVotingService>();
-        service.VoteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), VoteType.Upvote)
+        service.VoteAsync(tripId, participantId, activityId, VoteType.Upvote)
             .Returns(Task.CompletedTask);
 
         var result = await new VotingController(service).VoteAsync(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new VoteRequest(VoteType.Upvote));
+            tripId, activityId, participantId, new VoteRequest(VoteType.Upvote));
 
         Assert.IsType<OkResult>(result);
+        await service.Received(1).VoteAsync(tripId, participantId, activityId, VoteType.Upvote);
     }
 
     [Theory]
@@ -88,14 +92,18 @@ public class VotingControllerTests
     [Fact]
     public async Task RemoveVoteAsync_WhenRemoved_ReturnsNoContent()
     {
+        var tripId = Guid.NewGuid();
+        var activityId = Guid.NewGuid();
+        var participantId = Guid.NewGuid();
         var service = Substitute.For<IActivityVotingService>();
-        service.RemoveVoteAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>())
+        service.RemoveVoteAsync(tripId, participantId, activityId)
             .Returns(Task.CompletedTask);
 
         var result = await new VotingController(service).RemoveVoteAsync(
-            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            tripId, activityId, participantId);
 
         Assert.IsType<NoContentResult>(result);
+        await service.Received(1).RemoveVoteAsync(tripId, participantId, activityId);
     }
 
     [Fact]
