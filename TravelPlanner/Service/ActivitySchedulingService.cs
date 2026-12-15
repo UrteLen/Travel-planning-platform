@@ -3,8 +3,15 @@ using TravelPlanner.Models;
 
 namespace TravelPlanner.Service;
 
-public class ActivitySchedulingService(ITravelTimeEstimator travelTimeEstimator)
+public class ActivitySchedulingService
 {
+    private readonly ITravelTimeEstimator _travelTimeEstimator;
+
+    public ActivitySchedulingService(ITravelTimeEstimator travelTimeEstimator)
+    {
+        _travelTimeEstimator = travelTimeEstimator;
+    }
+
     public bool HasTimeConflict(ScheduledActivity first, ScheduledActivity second)
     {
         return first.StartTime < second.EndTime && second.StartTime < first.EndTime;
@@ -126,7 +133,7 @@ public class ActivitySchedulingService(ITravelTimeEstimator travelTimeEstimator)
 
         if (previousActivity != null)
         {
-            var travelTime = await travelTimeEstimator.EstimateAsync(
+            var travelTime = await _travelTimeEstimator.EstimateAsync(
                 previousActivity.Activity.Location,
                 scheduledActivity.Activity.Location,
                 speedKmh);
@@ -139,7 +146,7 @@ public class ActivitySchedulingService(ITravelTimeEstimator travelTimeEstimator)
 
         if (nextActivity != null)
         {
-            var travelTime = await travelTimeEstimator.EstimateAsync(
+            var travelTime = await _travelTimeEstimator.EstimateAsync(
                 scheduledActivity.Activity.Location,
                 nextActivity.Activity.Location,
                 speedKmh);

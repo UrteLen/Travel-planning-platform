@@ -9,6 +9,8 @@ namespace TravelPlanner.Service;
 
 public class ActivityManagementService : IActivityScheduleService, ITripActivityService, IActivityVotingService
 {
+    private const string ScheduleChangedMessage = "The schedule changed while checking travel time. Please try again.";
+
     private readonly TravelPlannerDbContext _db;
     private readonly ActivityService _activityService;
     private readonly ActivityImportService _activityImportService;
@@ -276,25 +278,36 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
                 "Valid ActivityId, StartTime and positive SpeedKmh are required.");
         }
 
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync();
+        var snapshot = await ReadTripScheduleAsync(tripId);
+        var activity = snapshot.Activities.FindById(activityId)
+            ?? throw new KeyNotFoundException("Activity not found in the trip.");
+        var scheduleState = CaptureSchedule(snapshot);
 
-        var trip = await FindTripForUpdateAsync(tripId)
-            ?? throw new KeyNotFoundException("Trip not found.");
-
-        var activity = trip.Activities.FindById(activityId)
-        ?? throw new KeyNotFoundException("Activity not found in the trip.");
-
-        var scheduledActivity = await _activitySchedulingService.ScheduleActivityAsync(
-            trip,
+        var candidate = await _activitySchedulingService.ScheduleActivityAsync(
+            snapshot,
             activity,
             DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified),
             speedKmh);
 
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        var trip = await FindTripForUpdateAsync(tripId)
+            ?? throw new KeyNotFoundException("Trip not found.");
+        var currentActivity = trip.Activities.FindById(activityId)
+            ?? throw new KeyNotFoundException("Activity not found in the trip.");
+
+        EnsureScheduleUnchanged(scheduleState, trip);
+        if (GetActivityTiming(activity) != GetActivityTiming(currentActivity))
+        {
+            throw new InvalidOperationException(ScheduleChangedMessage);
+        }
+
+        candidate.Activity = currentActivity;
+        trip.ScheduledActivities.Add(candidate);
+
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
 
-        return scheduledActivity;
+        return candidate;
     }
 
     public async Task RemoveScheduledActivityAsync(
@@ -322,23 +335,78 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         DateTime startTime,
         double speedKmh)
     {
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync();
-
-        var trip = await FindTripForUpdateAsync(tripId)
-            ?? throw new KeyNotFoundException("Trip not found.");
-
-        var scheduledActivity = await _activitySchedulingService.UpdateScheduledActivityAsync(
-            trip,
+        var snapshot = await ReadTripScheduleAsync(tripId);
+        var scheduleState = CaptureSchedule(snapshot);
+        var candidate = await _activitySchedulingService.UpdateScheduledActivityAsync(
+            snapshot,
             scheduledActivityId,
             DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified),
             speedKmh);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        var trip = await FindTripForUpdateAsync(tripId)
+            ?? throw new KeyNotFoundException("Trip not found.");
+        var scheduledActivity = trip.ScheduledActivities.FindById(scheduledActivityId)
+            ?? throw new KeyNotFoundException("Scheduled activity not found.");
+
+        EnsureScheduleUnchanged(scheduleState, trip);
+        scheduledActivity.StartTime = candidate.StartTime;
 
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
 
         return scheduledActivity;
     }
+
+    private async Task<Trip> ReadTripScheduleAsync(Guid tripId)
+    {
+        return await _db.Trips
+            .AsNoTracking()
+            .Include(trip => trip.Activities)
+            .Include(trip => trip.ScheduledActivities)
+                .ThenInclude(entry => entry.Activity)
+            .AsSingleQuery()
+            .FirstOrDefaultAsync(trip => trip.Id == tripId)
+            ?? throw new KeyNotFoundException("Trip not found.");
+    }
+
+    private static ScheduleState CaptureSchedule(Trip trip)
+    {
+        var entries = trip.ScheduledActivities
+            .OrderBy(entry => entry.Id)
+            .Select(entry => new ScheduleEntryState(entry.Id, entry.StartTime, GetActivityTiming(entry.Activity)))
+            .ToArray();
+
+        return new ScheduleState(trip.StartDate, trip.EndDate, entries);
+    }
+
+    private static void EnsureScheduleUnchanged(ScheduleState snapshot, Trip trip)
+    {
+        var current = CaptureSchedule(trip);
+        if (snapshot.StartDate != current.StartDate
+            || snapshot.EndDate != current.EndDate
+            || !snapshot.Entries.SequenceEqual(current.Entries))
+        {
+            throw new InvalidOperationException(ScheduleChangedMessage);
+        }
+    }
+
+    private static ActivityTiming GetActivityTiming(TripActivity activity)
+    {
+        return new ActivityTiming(
+            activity.Id, activity.Location, activity.Duration, activity.OpeningTime, activity.ClosingTime);
+    }
+
+    private sealed record ScheduleState(DateTime StartDate, DateTime EndDate, ScheduleEntryState[] Entries);
+
+    private sealed record ScheduleEntryState(Guid Id, DateTime StartTime, ActivityTiming Activity);
+
+    private sealed record ActivityTiming(
+        Guid Id,
+        GeoLocation Location,
+        TimeSpan Duration,
+        TimeSpan? OpeningTime,
+        TimeSpan? ClosingTime);
 
     private Task<List<TripActivity>?> FindTripActivitiesAsync(Guid tripId)
     {

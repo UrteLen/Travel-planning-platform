@@ -10,8 +10,10 @@ namespace TravelPlanner.IntegrationTests;
 
 public class ActivitySchedulingIntegrationTests
 {
-    [Fact]
-    public async Task ScheduledActivity_CanBeCreatedUpdatedAndDeleted()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ScheduledActivity_CanBeCreatedUpdatedAndDeleted(bool submitCompetingRequest)
     {
         using var client = new HttpClient();
         client.BaseAddress = new Uri("https://localhost:7257");
@@ -69,11 +71,24 @@ public class ActivitySchedulingIntegrationTests
         var startTime = tripDate.AddHours(10);
         var scheduleRequest = new ScheduleActivityRequest(activity.Id, startTime, 40);
 
-        using var scheduleResponse = await client.PostAsJsonAsync(
-            $"/api/trips/{tripId}/scheduled-activities",
-            scheduleRequest,
-            cancellationToken);
-        scheduleResponse.EnsureSuccessStatusCode();
+        var scheduleUrl = $"/api/trips/{tripId}/scheduled-activities";
+        if (submitCompetingRequest)
+        {
+            var responses = await Task.WhenAll(
+                client.PostAsJsonAsync(scheduleUrl, scheduleRequest, cancellationToken),
+                client.PostAsJsonAsync(scheduleUrl, scheduleRequest, cancellationToken));
+            using var first = responses[0];
+            using var second = responses[1];
+
+            Assert.Contains(responses, response => response.IsSuccessStatusCode);
+            Assert.Contains(responses, response => response.StatusCode == System.Net.HttpStatusCode.Conflict);
+        }
+        else
+        {
+            using var scheduleResponse = await client.PostAsJsonAsync(
+                scheduleUrl, scheduleRequest, cancellationToken);
+            scheduleResponse.EnsureSuccessStatusCode();
+        }
 
         var date = tripDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         using var dailyScheduleResponse = await client.GetAsync(
