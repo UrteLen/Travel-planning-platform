@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using NSubstitute;
 using TravelPlanner.Controllers;
 using TravelPlanner.Enums;
 using TravelPlanner.Models;
@@ -13,23 +14,28 @@ public class ScheduleControllerTests
     public async Task ScheduleActivityAsync_WhenServiceReportsOverlap_ReturnsConflict()
     {
         const string message = "Activities overlap.";
-        var service = new ScheduleServiceStub(new InvalidOperationException(message));
-        var controller = new ScheduleController(service);
         var tripId = Guid.NewGuid();
         var activityId = Guid.NewGuid();
         var startTime = new DateTime(2026, 12, 1, 10, 0, 0);
-        var request = new ScheduleActivityRequest(activityId, startTime, 40);
+        const double speedKmh = 40;
+        var request = new ScheduleActivityRequest(activityId, startTime, speedKmh);
+        var service = Substitute.For<IActivityScheduleService>();
+        service.ScheduleActivityAsync(tripId, activityId, startTime, speedKmh)
+            .Returns(Task.FromException<ScheduledActivity>(new InvalidOperationException(message)));
+        var controller = new ScheduleController(service);
 
         var result = await controller.ScheduleActivityAsync(tripId, request);
 
         Assert.Equal(message, Assert.IsType<ConflictObjectResult>(result).Value);
-        Assert.Equal((tripId, activityId, startTime, 40d), Assert.Single(service.Calls));
+        await service.Received(1).ScheduleActivityAsync(tripId, activityId, startTime, speedKmh);
     }
 
     [Fact]
     public async Task ScheduleActivityAsync_WhenActivityIsMissing_ReturnsNotFound()
     {
-        var service = new ScheduleServiceStub(new KeyNotFoundException());
+        var service = Substitute.For<IActivityScheduleService>();
+        service.ScheduleActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<double>())
+            .Returns(Task.FromException<ScheduledActivity>(new KeyNotFoundException()));
         var controller = new ScheduleController(service);
         var request = new ScheduleActivityRequest(Guid.NewGuid(), new DateTime(2026, 12, 1), 40);
 
@@ -42,7 +48,9 @@ public class ScheduleControllerTests
     public async Task ScheduleActivityAsync_WhenCreated_ReturnsScheduledActivity()
     {
         var scheduled = CreateScheduledActivity();
-        var service = new ScheduleServiceStub { Scheduled = scheduled };
+        var service = Substitute.For<IActivityScheduleService>();
+        service.ScheduleActivityAsync(Arg.Any<Guid>(), scheduled.Activity.Id, scheduled.StartTime, 40)
+            .Returns(scheduled);
         var request = new ScheduleActivityRequest(scheduled.Activity.Id, scheduled.StartTime, 40);
 
         var result = await new ScheduleController(service).ScheduleActivityAsync(Guid.NewGuid(), request);
@@ -58,7 +66,9 @@ public class ScheduleControllerTests
         string expectedMessage)
     {
         Exception failure = overflow ? new OverflowException() : new ArgumentException(expectedMessage);
-        var service = new ScheduleServiceStub(failure);
+        var service = Substitute.For<IActivityScheduleService>();
+        service.ScheduleActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<double>())
+            .Returns(Task.FromException<ScheduledActivity>(failure));
         var request = new ScheduleActivityRequest(Guid.NewGuid(), new DateTime(2026, 12, 1), 0);
 
         var result = await new ScheduleController(service).ScheduleActivityAsync(Guid.NewGuid(), request);
@@ -72,19 +82,24 @@ public class ScheduleControllerTests
         var tripId = Guid.NewGuid();
         var scheduled = CreateScheduledActivity();
         var date = scheduled.StartTime.Date;
-        var service = new ScheduleServiceStub { DailySchedule = [scheduled] };
+        var schedule = new List<ScheduledActivity> { scheduled };
+        var service = Substitute.For<IActivityScheduleService>();
+        service.GetScheduleAsync(tripId, date).Returns(schedule);
 
         var result = await new ScheduleController(service).GetDailyScheduleAsync(tripId, date);
 
-        Assert.Same(service.DailySchedule, Assert.IsType<OkObjectResult>(result).Value);
-        Assert.Equal((tripId, (DateTime?)date), service.ScheduleQuery);
+        Assert.Same(schedule, Assert.IsType<OkObjectResult>(result).Value);
+        await service.Received(1).GetScheduleAsync(tripId, date);
     }
 
     [Fact]
     public async Task GetDailyScheduleAsync_WhenTripIsMissing_ReturnsNotFound()
     {
-        var result = await new ScheduleController(new ScheduleServiceStub())
-            .GetDailyScheduleAsync(Guid.NewGuid(), null);
+        var tripId = Guid.NewGuid();
+        var service = Substitute.For<IActivityScheduleService>();
+        service.GetScheduleAsync(tripId, null).Returns((List<ScheduledActivity>?)null);
+
+        var result = await new ScheduleController(service).GetDailyScheduleAsync(tripId, null);
 
         Assert.IsType<NotFoundResult>(result);
     }
@@ -94,19 +109,22 @@ public class ScheduleControllerTests
     {
         var tripId = Guid.NewGuid();
         var scheduledId = Guid.NewGuid();
-        var service = new ScheduleServiceStub();
+        var service = Substitute.For<IActivityScheduleService>();
+        service.RemoveScheduledActivityAsync(tripId, scheduledId).Returns(Task.CompletedTask);
 
         var result = await new ScheduleController(service).RemoveScheduledActivityAsync(tripId, scheduledId);
 
         Assert.IsType<NoContentResult>(result);
-        Assert.Equal((tripId, scheduledId), service.Removal);
+        await service.Received(1).RemoveScheduledActivityAsync(tripId, scheduledId);
     }
 
     [Fact]
     public async Task RemoveScheduledActivityAsync_WhenEntryIsMissing_ReturnsNotFound()
     {
         const string message = "Scheduled activity not found.";
-        var service = new ScheduleServiceStub(new KeyNotFoundException(message));
+        var service = Substitute.For<IActivityScheduleService>();
+        service.RemoveScheduledActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>())
+            .Returns(Task.FromException(new KeyNotFoundException(message)));
 
         var result = await new ScheduleController(service)
             .RemoveScheduledActivityAsync(Guid.NewGuid(), Guid.NewGuid());
@@ -119,14 +137,16 @@ public class ScheduleControllerTests
     {
         var tripId = Guid.NewGuid();
         var scheduled = CreateScheduledActivity();
-        var service = new ScheduleServiceStub { Scheduled = scheduled };
+        var service = Substitute.For<IActivityScheduleService>();
+        service.UpdateScheduledActivityAsync(Arg.Any<Guid>(), scheduled.Id, scheduled.StartTime, 40)
+            .Returns(scheduled);
         var request = new UpdateScheduledActivityRequest(scheduled.StartTime, 40);
 
         var result = await new ScheduleController(service)
             .UpdateScheduledActivityAsync(tripId, scheduled.Id, request);
 
         Assert.Same(scheduled, Assert.IsType<OkObjectResult>(result).Value);
-        Assert.Equal((tripId, scheduled.Id, scheduled.StartTime, 40d), service.Update);
+        await service.Received(1).UpdateScheduledActivityAsync(tripId, scheduled.Id, scheduled.StartTime, 40);
     }
 
     [Theory]
@@ -139,7 +159,9 @@ public class ScheduleControllerTests
         Type expectedResultType)
     {
         var failure = Assert.IsAssignableFrom<Exception>(Activator.CreateInstance(exceptionType));
-        var service = new ScheduleServiceStub(failure);
+        var service = Substitute.For<IActivityScheduleService>();
+        service.UpdateScheduledActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<double>())
+            .Returns(Task.FromException<ScheduledActivity>(failure));
         var request = new UpdateScheduledActivityRequest(new DateTime(2026, 12, 1), 40);
 
         var result = await new ScheduleController(service)
@@ -157,55 +179,5 @@ public class ScheduleControllerTests
             TimeSpan.FromHours(1));
 
         return new ScheduledActivity(activity, new DateTime(2026, 12, 1, 10, 0, 0));
-    }
-
-    private sealed class ScheduleServiceStub(Exception? failure = null) : IActivityScheduleService
-    {
-        public List<(Guid TripId, Guid ActivityId, DateTime StartTime, double SpeedKmh)> Calls { get; } = [];
-
-        public ScheduledActivity? Scheduled { get; init; }
-        public List<ScheduledActivity>? DailySchedule { get; init; }
-        public (Guid TripId, DateTime? Date)? ScheduleQuery { get; private set; }
-        public (Guid TripId, Guid ScheduledId)? Removal { get; private set; }
-        public (Guid TripId, Guid ScheduledId, DateTime Start, double Speed)? Update { get; private set; }
-
-        public Task<ScheduledActivity> ScheduleActivityAsync(
-            Guid tripId,
-            Guid activityId,
-            DateTime startTime,
-            double speedKmh)
-        {
-            Calls.Add((tripId, activityId, startTime, speedKmh));
-            return WriteResult();
-        }
-
-        public Task<List<ScheduledActivity>?> GetScheduleAsync(Guid tripId, DateTime? date)
-        {
-            ScheduleQuery = (tripId, date);
-            return Task.FromResult(DailySchedule);
-        }
-
-        public Task RemoveScheduledActivityAsync(Guid tripId, Guid scheduledActivityId)
-        {
-            Removal = (tripId, scheduledActivityId);
-            return failure is null ? Task.CompletedTask : Task.FromException(failure);
-        }
-
-        public Task<ScheduledActivity> UpdateScheduledActivityAsync(
-            Guid tripId,
-            Guid scheduledActivityId,
-            DateTime startTime,
-            double speedKmh)
-        {
-            Update = (tripId, scheduledActivityId, startTime, speedKmh);
-            return WriteResult();
-        }
-
-        private Task<ScheduledActivity> WriteResult()
-        {
-            return failure is null
-                ? Task.FromResult(Scheduled ?? throw new InvalidOperationException("Configure a scheduled result."))
-                : Task.FromException<ScheduledActivity>(failure);
-        }
     }
 }

@@ -43,6 +43,7 @@ builder.Services.AddScoped<ITripActivityService>(services =>
     services.GetRequiredService<ActivityManagementService>());
 builder.Services.AddScoped<IActivityScheduleService>(services =>
     services.GetRequiredService<ActivityManagementService>());
+builder.Services.AddScoped<ITravelTimeEstimator, StraightLineTravelTimeEstimator>();
 builder.Services.AddScoped<ActivitySchedulingService>();
 builder.Services.AddScoped<ActivityVotingService>();
 builder.Services.AddScoped<IBudgetService, BudgetService>();
