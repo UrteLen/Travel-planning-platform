@@ -8,13 +8,16 @@ using TravelPlanner.Responses;
 
 namespace TravelPlanner.IntegrationTests;
 
+[Collection("Api")]
 public class BudgetIntegrationTests
 {
+    private readonly ApiFactory _factory;
+
+    public BudgetIntegrationTests(ApiFactory factory) => _factory = factory;
     [Fact]
     public async Task AddExpense_WhenCategoryLimitIsExceeded_ReturnsExceededBudgetStatus()
     {
-        using var client = new HttpClient();
-        client.BaseAddress = new Uri("https://localhost:7257");
+        using var client = _factory.CreateClient();
 
         var cancellationToken = TestContext.Current.CancellationToken;
         var token = await RegisterTestUserAsync(client, cancellationToken);
