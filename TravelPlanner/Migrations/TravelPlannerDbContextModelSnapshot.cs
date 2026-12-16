@@ -255,6 +255,12 @@ namespace TravelPlanner.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<double?>("DestinationLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("DestinationLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<DateTime>("EndDate")
                         .HasColumnType("timestamp with time zone");
 

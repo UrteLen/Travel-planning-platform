@@ -5,4 +5,6 @@ public record CreateTripRequest(
     string Destination,
     DateTime StartDate,
     DateTime EndDate,
-    string OrganizerName);
+    string OrganizerName,
+    double? DestinationLatitude = null,
+    double? DestinationLongitude = null);

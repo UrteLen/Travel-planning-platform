@@ -7,6 +7,8 @@ import SummaryPanel from './components/SummaryPanel';
 import BudgetAlerts from './components/BudgetAlerts';
 import SettlementsPanel from './components/SettlementsPanel';
 import ChecklistPanel from './components/ChecklistPanel';
+import RecommendationsPanel from './components/RecommendationsPanel';
+import CityAutocomplete from './components/CityAutocomplete';
 import { readError } from './apiError';
 import HelpTip from './components/HelpTip';
 import AuthPanel from './components/AuthPanel';
@@ -27,6 +29,7 @@ const TAB_ITEMS = [
   { id: 'itinerary', label: 'Route generator' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'settlements', label: 'Who owes who' },
+  { id: 'recommendations', label: 'Recommendations' },
   { id: 'checklist', label: 'Packing list' },
   { id: 'history', label: 'Changes' },
   { id: 'summary', label: 'Summary & PDF' }
@@ -43,7 +46,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const [createForm, setCreateForm] = useState({ name: '', destination: '', startDate: '', endDate: '', organizerName: '' });
+  const [createForm, setCreateForm] = useState({ name: '', destination: '', destinationLatitude: null, destinationLongitude: null, startDate: '', endDate: '', organizerName: '' });
   const [joinForm, setJoinForm] = useState({ inviteCode: '', participantName: '' });
 
   const [summary, setSummary] = useState(null);
@@ -214,7 +217,7 @@ export default function App() {
       const data = await res.json();
       if (session !== sessionRef.current) return;
       handleTripLoaded(data, organizerName);
-      setCreateForm({ name: '', destination: '', startDate: '', endDate: '', organizerName: '' });
+      setCreateForm({ name: '', destination: '', destinationLatitude: null, destinationLongitude: null, startDate: '', endDate: '', organizerName: '' });
     } catch (err) {
       if (session === sessionRef.current) setErrorMessage(err.message);
     } finally {
@@ -589,7 +592,15 @@ async function handleGeneratePlan(e) {
               <h2>Plan a new trip</h2>
               <form onSubmit={handleCreateTrip} className="form-grid">
                 <label className="form-field">Trip name<input  value={createForm.name} onChange={e => setCreateForm({...createForm, name: e.target.value})} required /></label>
-                <label className="form-field">Destination<input  value={createForm.destination} onChange={e => setCreateForm({...createForm, destination: e.target.value})} required /></label>
+                <CityAutocomplete
+                  apiBase={API_BASE}
+                  label="Destination"
+                  value={createForm.destination}
+                  placeholder="Start typing a city..."
+                  required
+                  onValueChange={text => setCreateForm(form => ({ ...form, destination: text, destinationLatitude: null, destinationLongitude: null }))}
+                  onSelect={city => setCreateForm(form => ({ ...form, destination: city.name, destinationLatitude: city.latitude, destinationLongitude: city.longitude }))}
+                />
                 <label className="form-field">Start date<input type="date" min={today} max="2100-12-31" value={createForm.startDate} onChange={e => setCreateForm({...createForm, startDate: e.target.value})} required /></label>
                 <label className="form-field">End date<input type="date" min={createForm.startDate || today} max="2100-12-31" value={createForm.endDate} onChange={e => setCreateForm({...createForm, endDate: e.target.value})} required /></label>
                 <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Creating...' : 'Create trip'}</button>
@@ -892,9 +903,14 @@ async function handleGeneratePlan(e) {
           <SettlementsPanel apiBase={API_BASE} trip={currentTrip} />
         )}
 
+        {activeTab === 'recommendations' && (
+          <RecommendationsPanel apiBase={API_BASE} trip={currentTrip} />
+        )}
+
         {activeTab === 'checklist' && (
           <ChecklistPanel apiBase={API_BASE} trip={currentTrip} />
         )}
+        
         </div>
       </main>
     </>

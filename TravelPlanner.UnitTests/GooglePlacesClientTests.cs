@@ -1,0 +1,191 @@
+using System.Net;
+using System.Text;
+using Microsoft.Extensions.Configuration;
+using TravelPlanner.Exceptions;
+using TravelPlanner.Service;
+
+namespace TravelPlanner.UnitTests;
+
+public class GooglePlacesClientTests
+{
+    private readonly StubHandler _handler = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private GooglePlacesClient CreateClient(string? apiKey = "test-key")
+    {
+        var settings = new Dictionary<string, string?>();
+
+        if (apiKey is not null)
+        {
+            settings["GooglePlaces:ApiKey"] = apiKey;
+        }
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(settings)
+            .Build();
+
+        return new GooglePlacesClient(new HttpClient(_handler), configuration);
+    }
+
+    [Fact]
+    public async Task AutocompleteCitiesAsync_ReturnsSuggestionsAndSendsKeyAndInput()
+    {
+        _handler.Json = """
+            {"suggestions":[
+              {"placePrediction":{"placeId":"p1","text":{"text":"Vilnius, Lithuania"}}},
+              {"placePrediction":{"text":{"text":"No id"}}},
+              {}
+            ]}
+            """;
+
+        var result = await CreateClient().AutocompleteCitiesAsync("vil", "session", Token);
+
+        var suggestion = Assert.Single(result);
+        Assert.Equal("p1", suggestion.PlaceId);
+        Assert.Equal("Vilnius, Lithuania", suggestion.Description);
+        Assert.Equal("test-key", _handler.ApiKey);
+        Assert.Contains("\"input\":\"vil\"", _handler.Body);
+    }
+
+    [Fact]
+    public async Task GetPlaceLocationAsync_ReturnsNameAndCoordinates()
+    {
+        _handler.Json = """
+            {"id":"p1","displayName":{"text":"Vilnius"},"location":{"latitude":54.6872,"longitude":25.2797}}
+            """;
+
+        var result = await CreateClient().GetPlaceLocationAsync("p1", null, Token);
+
+        Assert.Equal("p1", result.PlaceId);
+        Assert.Equal("Vilnius", result.Name);
+        Assert.Equal(54.6872, result.Latitude);
+        Assert.Equal(25.2797, result.Longitude);
+    }
+
+    [Fact]
+    public async Task GetPlaceLocationAsync_WhenGoogleReturns404_ThrowsPlaceNotFoundException()
+    {
+        _handler.Status = HttpStatusCode.NotFound;
+
+        await Assert.ThrowsAsync<PlaceNotFoundException>(() =>
+            CreateClient().GetPlaceLocationAsync("missing", null, Token));
+    }
+
+    [Fact]
+    public async Task SearchPlacesAsync_MapsPlacesAndSkipsIncompleteOnes()
+    {
+        _handler.Json = """
+            {"places":[
+              {"id":"a","displayName":{"text":"Cafe"},"formattedAddress":"Street 1",
+               "location":{"latitude":54.7,"longitude":25.3},"rating":4.6,"userRatingCount":120},
+              {"id":"b","displayName":{"text":"No location"}}
+            ]}
+            """;
+
+        var result = await CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, Token);
+
+        var place = Assert.Single(result);
+        Assert.Equal("Cafe", place.Name);
+        Assert.Equal("Street 1", place.Address);
+        Assert.Equal(4.6, place.Rating);
+        Assert.Equal(120, place.RatingCount);
+        Assert.Contains("\"textQuery\":\"hotels\"", _handler.Body);
+        Assert.Contains("places.rating", _handler.FieldMask);
+    }
+
+    [Fact]
+    public async Task SearchPlacesAsync_FollowsNextPageTokenAndJoinsAllPages()
+    {
+        _handler.Pages.Enqueue("""{"places":[{"id":"a","displayName":{"text":"First"},"location":{"latitude":1,"longitude":2}}],"nextPageToken":"t2"}""");
+        _handler.Pages.Enqueue("""{"places":[{"id":"b","displayName":{"text":"Second"},"location":{"latitude":1,"longitude":2}}]}""");
+
+        var result = await CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, Token);
+
+        Assert.Equal(new[] { "First", "Second" }, result.Select(place => place.Name));
+        Assert.Equal(2, _handler.Calls);
+        Assert.Contains("\"pageToken\":\"t2\"", _handler.Body);
+    }
+
+    [Fact]
+    public async Task SearchPlacesAsync_StopsAfterTwoPagesAndRemovesDuplicates()
+    {
+        _handler.Json = """{"places":[{"id":"a","displayName":{"text":"Same"},"location":{"latitude":1,"longitude":2}}],"nextPageToken":"again"}""";
+
+        var result = await CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, Token);
+
+        Assert.Single(result);
+        Assert.Equal(2, _handler.Calls);
+    }
+
+    [Fact]
+    public async Task SearchPlacesAsync_WhenGoogleReturnsNoPlaces_ReturnsEmptyList()
+    {
+        _handler.Json = "{}";
+
+        var result = await CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, Token);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task AnyCall_WhenApiKeyIsMissing_ThrowsPlacesNotConfiguredExceptionAndSendsNothing()
+    {
+        await Assert.ThrowsAsync<PlacesNotConfiguredException>(() =>
+            CreateClient(apiKey: null).AutocompleteCitiesAsync("vil", null, Token));
+
+        Assert.Equal(0, _handler.Calls);
+    }
+
+    [Fact]
+    public async Task AnyCall_WhenGoogleReturnsServerError_ThrowsPlacesProviderException()
+    {
+        _handler.Status = HttpStatusCode.InternalServerError;
+
+        await Assert.ThrowsAsync<PlacesProviderException>(() =>
+            CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, Token));
+    }
+
+    [Fact]
+    public async Task AnyCall_WhenNetworkFails_ThrowsPlacesProviderException()
+    {
+        _handler.ThrowOnSend = new HttpRequestException("no network");
+
+        await Assert.ThrowsAsync<PlacesProviderException>(() =>
+            CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, Token));
+    }
+
+    private sealed class StubHandler : HttpMessageHandler
+    {
+        public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+        public string Json { get; set; } = "{}";
+        public Queue<string> Pages { get; } = new();
+        public Exception? ThrowOnSend { get; set; }
+        public int Calls { get; private set; }
+        public string? Body { get; private set; }
+        public string? ApiKey { get; private set; }
+        public string? FieldMask { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Calls++;
+            Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            ApiKey = request.Headers.TryGetValues("X-Goog-Api-Key", out var key) ? key.FirstOrDefault() : null;
+            FieldMask = request.Headers.TryGetValues("X-Goog-FieldMask", out var mask) ? mask.FirstOrDefault() : null;
+
+            if (ThrowOnSend is not null)
+            {
+                throw ThrowOnSend;
+            }
+
+            var json = Pages.Count > 0 ? Pages.Dequeue() : Json;
+
+            return new HttpResponseMessage(Status)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json")
+            };
+        }
+    }
+}
