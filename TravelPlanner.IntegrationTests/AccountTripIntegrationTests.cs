@@ -13,6 +13,7 @@ public class AccountTripIntegrationTests
     private readonly ApiFactory _factory;
 
     public AccountTripIntegrationTests(ApiFactory factory) => _factory = factory;
+    [Fact]
     public async Task Mine_WhenLoggedInUserCreatesTrip_ReturnsThatTripAsOrganizer()
     {
         using var client = _factory.CreateClient();
