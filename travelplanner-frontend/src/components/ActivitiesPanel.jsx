@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './ActivitiesPanel.css';
+import WeeklyHours from './WeeklyHours';
 import PlaceAutocomplete from './PlaceAutocomplete';
 import HelpTip from './HelpTip';
 import TravelTimePreview from './TravelTimePreview';
@@ -58,7 +59,7 @@ function formatScheduleRange(startTime, endTime) {
 
 const initialForm = () => ({
   name: '', category: 'Activities', durationHours: '', estimatedCost: '',
-  location: '', place: null,
+  location: '', place: null, weeklyHours: null, dailyHours: false, editingHours: false,
   optional: true, openingTime: '', closingTime: ''
 });
 
@@ -167,7 +168,7 @@ export default function ActivitiesPanel({
     if (!form.name.trim() || !Number.isFinite(duration) || duration <= 0 || !Number.isFinite(cost) || cost < 0) {
       setError('Check the name, duration and cost.'); return;
     }
-    if (Boolean(form.openingTime) !== Boolean(form.closingTime)) {
+    if (form.dailyHours && Boolean(form.openingTime) !== Boolean(form.closingTime)) {
       setError('Add both opening and closing times, or leave both empty.'); return;
     }
     setAdding(true);
@@ -177,8 +178,9 @@ export default function ActivitiesPanel({
         body: JSON.stringify({
           name: form.name.trim(), category: form.category, durationHours: duration,
           estimatedCost: cost, latitude, longitude, optional: form.optional,
-          openingTime: form.openingTime ? `${form.openingTime}:00` : null,
-          closingTime: form.closingTime ? `${form.closingTime}:00` : null
+          weeklyHours: form.dailyHours ? null : form.weeklyHours,
+          openingTime: form.dailyHours && form.openingTime ? `${form.openingTime}:00` : null,
+          closingTime: form.dailyHours && form.closingTime ? `${form.closingTime}:00` : null
         })
       });
       setForm(initialForm());
@@ -373,14 +375,44 @@ export default function ActivitiesPanel({
           </div>
           <PlaceAutocomplete
             apiBase={API_BASE}
+            includeHours
             label="Location"
             placeholder="Search for a place or address"
             value={form.location}
-            onValueChange={location => setForm(f => ({ ...f, location, place: null }))}
-            onSelect={place => setForm(f => ({ ...f, location: place.name, place }))}
+            onValueChange={location => setForm(f => ({ ...f, location, place: null, weeklyHours: null, openingTime: '', closingTime: '' }))}
+            onSelect={place => setForm(f => ({ ...f, location: place.name, place, dailyHours: !place.weeklyHours, editingHours: false, openingTime: '', closingTime: '', weeklyHours: place.weeklyHours ?? null }))}
             required
           />
-          <details className="ap-advanced">
+          {form.place && !form.editingHours && (
+            <>
+              {form.weeklyHours ? (
+                <WeeklyHours periods={form.weeklyHours} defaultOpen />
+              ) : (
+                <p className="text-muted">No opening hours available. Hours will be unrestricted unless you add them.</p>
+              )}
+              <button type="button" className="btn-secondary"
+                      onClick={() => setForm(f => ({ ...f, editingHours: true }))}>
+                Edit opening hours
+              </button>
+            </>
+          )}
+          {form.place && form.editingHours && form.place.weeklyHours && (
+            <div>
+              <button type="button" className="btn-secondary"
+                      onClick={() => setForm(f => ({
+                        ...f, openingTime: '', closingTime: '', editingHours: false,
+                        dailyHours: false, weeklyHours: f.place.weeklyHours
+                      }))}>
+                Restore Google opening hours
+              </button>
+            </div>
+          )}
+          {form.place && form.editingHours && !form.dailyHours && (
+            <WeeklyHours periods={form.weeklyHours ?? []}
+                         onUseDaily={() => setForm(f => ({ ...f, dailyHours: true }))}
+                         onChange={weeklyHours => setForm(f => ({ ...f, weeklyHours }))} />
+          )}
+          {form.place && form.editingHours && form.dailyHours && <details className="ap-advanced" open>
             <summary>Opening Hours (optional)</summary>
             <p className="text-muted">Enter both times, or leave both empty if there are no opening-hour restrictions.</p>
             <div className="form-grid ap-advanced-fields">
@@ -393,7 +425,11 @@ export default function ActivitiesPanel({
                        onChange={e => setForm(f => ({ ...f, closingTime: e.target.value }))} />
               </label>
             </div>
-          </details>
+            <button type="button" className="btn-secondary"
+                    onClick={() => setForm(f => ({ ...f, dailyHours: false, weeklyHours: f.weeklyHours ?? [] }))}>
+              Set hours by day
+            </button>
+          </details>}
           <button type="submit" className="btn-primary" disabled={adding || !tripId || !form.place}>
             {adding ? 'Adding...' : 'Save Activity'}
           </button>
@@ -465,6 +501,7 @@ export default function ActivitiesPanel({
                     {!activity.isOptional && ' · Required'}
                     {activity.openingTime && ` · Open ${activity.openingTime.slice(0, 5)}–${activity.closingTime?.slice(0, 5)}`}
                   </div>
+                  {activity.weeklyHours && <WeeklyHours periods={activity.weeklyHours} />}
                   {renderScheduleStatus(activity.id)}
                   <div className="ap-votes" role="group" aria-label={`Votes for ${activity.name}`}>
                     <button type="button" className={`btn-secondary${userVote === 'Upvote' ? ' ap-voted' : ''}`}

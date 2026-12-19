@@ -113,6 +113,8 @@ dotnet user-secrets set "GooglePlaces:ApiKey" "YOUR_KEY" --project TravelPlanner
 
 Restart the API afterwards. On a deployed backend use the environment variable `GooglePlaces__ApiKey`.
 
+Selecting an activity location also requests regular weekly opening hours (Place Details Enterprise). Review the hours before saving. They are saved with the activity and do not automatically reflect holidays or later changes. If hours are unavailable, enter them manually or leave them unrestricted.
+
 ### Google Routes API key
 
 Activity scheduling uses Google Routes API to check travel time between activities.

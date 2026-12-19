@@ -17,7 +17,12 @@ html {
 .ap-shell .ap-checkbox { display: flex; align-items: center; gap: 8px; }
 .ap-shell .ap-checkbox input { width: 18px; height: 18px; }
 .ap-shell .ap-advanced > summary { cursor: pointer; font-weight: 600; }
-.ap-shell .ap-advanced-fields { margin-top: 14px; }
+.ap-shell .ap-advanced-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  margin-block: 14px 12px;
+}
+.ap-shell .ap-advanced > .ap-hours-switch { margin-top: 12px; }
 .ap-shell .ap-advanced-fields label, .ap-shell .ap-schedule-form label { display: flex; flex-direction: column; gap: 6px; }
 .ap-shell .ap-filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .ap-shell .ap-filter-row select { flex: 1 1 145px; min-width: 0; padding: 9px; font-size: 14px; }
@@ -87,3 +92,10 @@ html {
 
 .ap-shell .ap-activity-details { text-align: left; }
 .ap-shell .ap-selection-row > div { text-align: left; }
+.ap-hours-day, .ap-hours-range { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ap-hours-day { padding: 8px 0; border-top: 1px solid var(--line); }
+.ap-hours-day strong { min-width: 105px; }
+.ap-hours-day > div { flex: 1; }
+.ap-hours-range + .ap-hours-range { margin-top: 6px; }
+.ap-shell .ap-hours-range input[type="time"] { width: auto; padding: 6px; }
+.ap-hours-day button { padding: 6px 10px; }
