@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -126,6 +127,31 @@ public class ActivitySchedulingIntegrationTests
         var updatedActivity = Assert.Single(updatedSchedule);
         Assert.Equal(scheduledActivityId, updatedActivity.GetProperty("id").GetGuid());
         Assert.Equal(updatedStartTime, updatedActivity.GetProperty("startTime").GetDateTime());
+
+        if (!submitCompetingRequest)
+        {
+            using var outsider = new HttpClient { BaseAddress = client.BaseAddress };
+            var entryUrl = $"{scheduleUrl}/{scheduledActivityId}";
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var expected = attempt == 0 ? HttpStatusCode.Unauthorized : HttpStatusCode.NotFound;
+                if (attempt == 1)
+                {
+                    outsider.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                        "Bearer", await RegisterTestUserAsync(outsider, cancellationToken));
+                }
+
+                using var read = await outsider.GetAsync(scheduleUrl, cancellationToken);
+                using var create = await outsider.PostAsJsonAsync(scheduleUrl, scheduleRequest, cancellationToken);
+                using var update = await outsider.PutAsJsonAsync(entryUrl, updateRequest, cancellationToken);
+                using var delete = await outsider.DeleteAsync(entryUrl, cancellationToken);
+
+                Assert.Equal(expected, read.StatusCode);
+                Assert.Equal(expected, create.StatusCode);
+                Assert.Equal(expected, update.StatusCode);
+                Assert.Equal(expected, delete.StatusCode);
+            }
+        }
 
         using var deleteResponse = await client.DeleteAsync(
             $"/api/trips/{tripId}/scheduled-activities/{scheduledActivityId}",

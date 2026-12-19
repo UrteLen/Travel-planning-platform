@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TravelPlanner.Filters;
 using TravelPlanner.Requests;
 using TravelPlanner.Service;
 
@@ -15,6 +17,8 @@ public class ScheduleController : ControllerBase
         _activityManagementService = activityManagementService;
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpPost]
     public async Task<IActionResult> ScheduleActivityAsync(
         Guid tripId,
@@ -49,6 +53,8 @@ public class ScheduleController : ControllerBase
         }
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet]
     public async Task<IActionResult> GetDailyScheduleAsync(
         Guid tripId,
@@ -64,6 +70,8 @@ public class ScheduleController : ControllerBase
         return Ok(scheduledActivities);
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpDelete("{scheduledActivityId}")]
     public async Task<IActionResult> RemoveScheduledActivityAsync(
         Guid tripId,
@@ -82,6 +90,8 @@ public class ScheduleController : ControllerBase
         }
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpPut("{scheduledActivityId}")]
     public async Task<IActionResult> UpdateScheduledActivityAsync(
         Guid tripId,
