@@ -7,11 +7,11 @@ namespace TravelPlanner.Service;
 public class SettlementService
 {
     private readonly IBudgetService _budgetService;
-    private readonly TripService _tripService;
+    private readonly ITripService _tripService;
 
     public SettlementService(
         IBudgetService budgetService,
-        TripService tripService)
+        ITripService tripService)
     {
         _budgetService = budgetService;
         _tripService = tripService;
