@@ -59,6 +59,43 @@ public class ScheduleController : ControllerBase
     }
 
     [Authorize]
+    [HttpPost("travel-time-preview")]
+    public async Task<IActionResult> PreviewTravelTimeAsync(Guid tripId, [FromBody] TravelTimePreviewRequest request)
+    {
+        if (!Guid.TryParse(User.FindFirst("sub")?.Value, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            return Ok(await _activityManagementService.PreviewTravelTimeAsync(
+                tripId, userId, request.ActivityId, request.StartTime, request.TravelMode, request.ScheduledActivityId,
+                HttpContext.RequestAborted));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (OverflowException)
+        {
+            return BadRequest("Activity duration or date is too large.");
+        }
+        catch (TravelTimeUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, ex.Message);
+        }
+    }
+
+    [Authorize]
     [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet]
     public async Task<IActionResult> GetDailyScheduleAsync(

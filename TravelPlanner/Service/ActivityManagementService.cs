@@ -309,6 +309,33 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         return candidate;
     }
 
+    public async Task<TravelTimePreviewResponse> PreviewTravelTimeAsync(
+        Guid tripId,
+        Guid userId,
+        Guid activityId,
+        DateTime startTime,
+        ScheduleTravelMode travelMode,
+        Guid? scheduledActivityId,
+        CancellationToken cancellationToken = default)
+    {
+        if (activityId == Guid.Empty || startTime == default || !Enum.IsDefined(travelMode))
+        {
+            throw new ArgumentException("Valid activity, start time and travel mode are required.");
+        }
+
+        var trip = await ReadTripScheduleAsync(tripId, userId, cancellationToken);
+        var activity = trip.Activities.FindById(activityId)
+            ?? throw new KeyNotFoundException("Activity not found in the trip.");
+        if (scheduledActivityId.HasValue && !trip.ScheduledActivities.Any(entry =>
+                entry.Id == scheduledActivityId && entry.Activity.Id == activityId))
+        {
+            throw new KeyNotFoundException("Scheduled activity not found.");
+        }
+
+        return await _activitySchedulingService.PreviewTravelTimeAsync(
+            trip, activity, DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified), travelMode, scheduledActivityId, cancellationToken);
+    }
+
     public async Task RemoveScheduledActivityAsync(
         Guid tripId,
         Guid scheduledActivityId)
@@ -358,7 +385,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         return scheduledActivity;
     }
 
-    private async Task<Trip> ReadTripScheduleAsync(Guid tripId)
+    private async Task<Trip> ReadTripScheduleAsync(Guid tripId, Guid? userId = null, CancellationToken cancellationToken = default)
     {
         return await _db.Trips
             .AsNoTracking()
@@ -366,7 +393,8 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
             .Include(trip => trip.ScheduledActivities)
                 .ThenInclude(entry => entry.Activity)
             .AsSingleQuery()
-            .FirstOrDefaultAsync(trip => trip.Id == tripId)
+            .FirstOrDefaultAsync(trip => trip.Id == tripId
+                && (!userId.HasValue || trip.Participants.Any(participant => participant.UserId == userId)), cancellationToken)
             ?? throw new KeyNotFoundException("Trip not found.");
     }
 

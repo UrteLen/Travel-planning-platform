@@ -148,12 +148,33 @@ public class ActivitySchedulingIntegrationTests
                 using var create = await outsider.PostAsJsonAsync(scheduleUrl, scheduleRequest, cancellationToken);
                 using var update = await outsider.PutAsJsonAsync(entryUrl, updateRequest, cancellationToken);
                 using var delete = await outsider.DeleteAsync(entryUrl, cancellationToken);
+                using var preview = await outsider.PostAsJsonAsync(
+                    $"{scheduleUrl}/travel-time-preview", scheduleRequest, cancellationToken);
 
                 Assert.Equal(expected, read.StatusCode);
                 Assert.Equal(expected, create.StatusCode);
                 Assert.Equal(expected, update.StatusCode);
                 Assert.Equal(expected, delete.StatusCode);
+                Assert.Equal(expected, preview.StatusCode);
             }
+
+            var secondRequest = activityRequest with { Name = "Park", Latitude = 54.71 };
+            using var secondResponse = await client.PostAsJsonAsync(
+                $"/api/trips/{tripId}/activities", secondRequest, cancellationToken);
+            secondResponse.EnsureSuccessStatusCode();
+            var park = await secondResponse.Content.ReadFromJsonAsync<ActivityResponse>(jsonOptions, cancellationToken);
+            Assert.NotNull(park);
+
+            var previewRequest = new TravelTimePreviewRequest(
+                park.Id, updatedStartTime.AddMinutes(30), ScheduleTravelMode.Drive, null);
+            using var overlap = await client.PostAsJsonAsync(
+                $"{scheduleUrl}/travel-time-preview", previewRequest, cancellationToken);
+            Assert.Equal(HttpStatusCode.Conflict, overlap.StatusCode);
+
+            using var unavailable = await client.PostAsJsonAsync(
+                $"{scheduleUrl}/travel-time-preview",
+                previewRequest with { StartTime = updatedStartTime.AddHours(2) }, cancellationToken);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
         }
 
         using var deleteResponse = await client.DeleteAsync(

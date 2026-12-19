@@ -2,6 +2,7 @@ using GeoTimeZone;
 using TravelPlanner.Enums;
 using TravelPlanner.Extensions;
 using TravelPlanner.Models;
+using TravelPlanner.Responses;
 
 namespace TravelPlanner.Service;
 
@@ -140,6 +141,28 @@ public class ActivitySchedulingService
                 throw new InvalidOperationException("Activity cannot be scheduled due to a time conflict with another activity.");
             }
         }
+    }
+
+    public async Task<TravelTimePreviewResponse> PreviewTravelTimeAsync(
+        Trip trip,
+        TripActivity activity,
+        DateTime startTime,
+        ScheduleTravelMode travelMode,
+        Guid? scheduledActivityId,
+        CancellationToken cancellationToken = default)
+    {
+        var candidate = new ScheduledActivity(activity, startTime) { TravelMode = travelMode };
+        var others = trip.ScheduledActivities.Where(entry => entry.Id != scheduledActivityId).ToList();
+        ValidateActivityTiming(trip, candidate, travelMode, others);
+        var legs = new List<TravelTimeLegResponse>();
+
+        foreach (var (from, to) in GetTravelLegs(others, candidate))
+        {
+            var duration = await EstimateTravelAsync(trip, from, to, cancellationToken);
+            legs.Add(new TravelTimeLegResponse(from.Activity.Name, to.Activity.Name, duration.TotalMinutes));
+        }
+
+        return new TravelTimePreviewResponse(legs);
     }
 
     private static IEnumerable<(ScheduledActivity From, ScheduledActivity To)> GetTravelLegs(
