@@ -103,7 +103,7 @@ keys stay outside the repository and must not be committed or shared.
 
 ### Google Places API key
 
-The Recommendations tab uses Google Places API (New). Without a key the rest of the app works, and recommendations return "not configured".
+City search, activity locations, route starting locations and recommendations use Google Places API (New). A key is required to select a location when adding an activity or generating a route.
 
 Ask a teammate for the team key, or create your own in Google Cloud (enable Places API (New) and create an API key). Save it as a user secret, and never commit it:
 

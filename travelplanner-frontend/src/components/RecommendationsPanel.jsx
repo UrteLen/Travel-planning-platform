@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { readError } from '../apiError';
-import CityAutocomplete from './CityAutocomplete';
+import PlaceAutocomplete from './PlaceAutocomplete';
 import './RecommendationsPanel.css';
 
 const PAGE_SIZE = 5;
@@ -78,7 +78,7 @@ export default function RecommendationsPanel({ apiBase, trip }) {
       {failed && <p className="panel-error">{failure.message}</p>}
 
       <div className="rec-filters">
-        <CityAutocomplete
+        <PlaceAutocomplete citiesOnly
           apiBase={apiBase}
           label="City"
           value={query}

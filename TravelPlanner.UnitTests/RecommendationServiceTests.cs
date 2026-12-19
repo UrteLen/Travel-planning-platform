@@ -60,20 +60,20 @@ public class RecommendationServiceTests
     }
 
     [Fact]
-    public async Task SearchCitiesAsync_WhenInputIsTooShort_ReturnsEmptyWithoutCallingGoogle()
+    public async Task SearchPlacesAsync_WhenInputIsTooShort_ReturnsEmptyWithoutCallingGoogle()
     {
-        var result = await _service.SearchCitiesAsync(" v ", null, Token);
+        var result = await _service.SearchPlacesAsync(" v ", null, citiesOnly: true, Token);
 
         Assert.Empty(result);
         Assert.Equal(0, _client.AutocompleteCalls);
     }
 
     [Fact]
-    public async Task SearchCitiesAsync_TrimsInputBeforeCallingGoogle()
+    public async Task SearchPlacesAsync_TrimsInputBeforeCallingGoogle()
     {
         _client.Suggestions.Add(new PlaceSuggestionResponse("id-1", "Vilnius, Lithuania"));
 
-        var result = await _service.SearchCitiesAsync("  vil  ", "session", Token);
+        var result = await _service.SearchPlacesAsync("  vil  ", "session", citiesOnly: true, Token);
 
         Assert.Single(result);
         Assert.Equal("vil", _client.LastAutocompleteInput);
@@ -108,9 +108,10 @@ public class RecommendationServiceTests
         public string? LastAutocompleteInput { get; private set; }
         public string? LastTextQuery { get; private set; }
 
-        public Task<IReadOnlyList<PlaceSuggestionResponse>> AutocompleteCitiesAsync(
+        public Task<IReadOnlyList<PlaceSuggestionResponse>> AutocompletePlacesAsync(
             string input,
             string? sessionToken,
+            bool citiesOnly,
             CancellationToken cancellationToken)
         {
             AutocompleteCalls++;

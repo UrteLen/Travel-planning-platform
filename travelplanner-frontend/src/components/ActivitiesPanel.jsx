@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './ActivitiesPanel.css';
+import PlaceAutocomplete from './PlaceAutocomplete';
 import HelpTip from './HelpTip';
 import TravelTimePreview from './TravelTimePreview';
 
@@ -55,9 +56,9 @@ function formatScheduleRange(startTime, endTime) {
   return `${startText} – ${endText}`;
 }
 
-const initialForm = (latitude, longitude) => ({
+const initialForm = () => ({
   name: '', category: 'Activities', durationHours: '', estimatedCost: '',
-  latitude: String(latitude ?? 54.6872), longitude: String(longitude ?? 25.2797),
+  location: '', place: null,
   optional: true, openingTime: '', closingTime: ''
 });
 
@@ -75,7 +76,7 @@ function initialScheduleTime(startDate, endDate) {
 
 export default function ActivitiesPanel({
   tripId, participants = [], participantId, onParticipantChange,
-  tripStartDate, tripEndDate, defaultLatitude, defaultLongitude,
+  tripStartDate, tripEndDate,
   onScheduleChange, onOpenCalendar
 }) {
   const [activities, setActivities] = useState([]);
@@ -92,7 +93,7 @@ export default function ActivitiesPanel({
   const [importFile, setImportFile] = useState(null);
   const importInput = useRef(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState(() => initialForm(defaultLatitude, defaultLongitude));
+  const [form, setForm] = useState(initialForm);
   const [sort, setSort] = useState('priority');
   const [category, setCategory] = useState('All');
   const [error, setError] = useState('');
@@ -157,14 +158,14 @@ export default function ActivitiesPanel({
   async function addActivity(event) {
     event.preventDefault();
     setError(''); setMessage('');
-    const latitude = Number(form.latitude);
-    const longitude = Number(form.longitude);
+    if (!form.place) {
+      setError('Select a location from the suggestions.'); return;
+    }
+    const { latitude, longitude } = form.place;
     const cost = Number(form.estimatedCost);
     const duration = Number(form.durationHours);
-    if (!form.latitude.trim() || !form.longitude.trim() || !form.name.trim() || !Number.isFinite(duration) || duration <= 0 || !Number.isFinite(cost) || cost < 0 ||
-        !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
-        !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-      setError('Check the name, duration, cost and coordinates.'); return;
+    if (!form.name.trim() || !Number.isFinite(duration) || duration <= 0 || !Number.isFinite(cost) || cost < 0) {
+      setError('Check the name, duration and cost.'); return;
     }
     if (Boolean(form.openingTime) !== Boolean(form.closingTime)) {
       setError('Add both opening and closing times, or leave both empty.'); return;
@@ -180,7 +181,7 @@ export default function ActivitiesPanel({
           closingTime: form.closingTime ? `${form.closingTime}:00` : null
         })
       });
-      setForm(initialForm(defaultLatitude, defaultLongitude));
+      setForm(initialForm());
       setCreateOpen(false);
       setSelection(null);
       setMessage('Activity added to this trip.');
@@ -370,19 +371,15 @@ export default function ActivitiesPanel({
           </label>
           <HelpTip label="About optional activities">This is a planning label. Marking an activity as required does not guarantee its inclusion in automatic selections or routes.</HelpTip>
           </div>
-          <div className="field-with-help">Location
-            <HelpTip label="About activity location">Used to calculate travel time. Default coordinates are in Vilnius; change them for other locations.</HelpTip>
-          </div>
-          <div className="related-fields">
-          <label className="form-field">Latitude
-            <input type="number" min="-90" max="90" step="any" value={form.latitude}
-                   onChange={e => setForm(f => ({ ...f, latitude: e.target.value }))} required />
-          </label>
-          <label className="form-field">Longitude
-            <input type="number" min="-180" max="180" step="any" value={form.longitude}
-                   onChange={e => setForm(f => ({ ...f, longitude: e.target.value }))} required />
-          </label>
-          </div>
+          <PlaceAutocomplete
+            apiBase={API_BASE}
+            label="Location"
+            placeholder="Search for a place or address"
+            value={form.location}
+            onValueChange={location => setForm(f => ({ ...f, location, place: null }))}
+            onSelect={place => setForm(f => ({ ...f, location: place.name, place }))}
+            required
+          />
           <details className="ap-advanced">
             <summary>Opening Hours (optional)</summary>
             <p className="text-muted">Enter both times, or leave both empty if there are no opening-hour restrictions.</p>
@@ -397,7 +394,7 @@ export default function ActivitiesPanel({
               </label>
             </div>
           </details>
-          <button type="submit" className="btn-primary" disabled={adding || !tripId}>
+          <button type="submit" className="btn-primary" disabled={adding || !tripId || !form.place}>
             {adding ? 'Adding...' : 'Save Activity'}
           </button>
           <button type="button" className="btn-secondary" onClick={() => setCreateOpen(false)}>Cancel</button>

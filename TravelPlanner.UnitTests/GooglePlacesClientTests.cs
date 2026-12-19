@@ -28,8 +28,10 @@ public class GooglePlacesClientTests
         return new GooglePlacesClient(new HttpClient(_handler), configuration);
     }
 
-    [Fact]
-    public async Task AutocompleteCitiesAsync_ReturnsSuggestionsAndSendsKeyAndInput()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AutocompletePlacesAsync_ReturnsSuggestionsAndAppliesCityFilterOnlyWhenRequested(bool citiesOnly)
     {
         _handler.Json = """
             {"suggestions":[
@@ -39,11 +41,12 @@ public class GooglePlacesClientTests
             ]}
             """;
 
-        var result = await CreateClient().AutocompleteCitiesAsync("vil", "session", Token);
+        var result = await CreateClient().AutocompletePlacesAsync("vil", "session", citiesOnly, Token);
 
         var suggestion = Assert.Single(result);
         Assert.Equal("p1", suggestion.PlaceId);
         Assert.Equal("Vilnius, Lithuania", suggestion.Description);
+        Assert.Equal(citiesOnly, _handler.Body!.Contains("(cities)"));
         Assert.Equal("test-key", _handler.ApiKey);
         Assert.Contains("\"input\":\"vil\"", _handler.Body);
     }
@@ -132,7 +135,7 @@ public class GooglePlacesClientTests
     public async Task AnyCall_WhenApiKeyIsMissing_ThrowsPlacesNotConfiguredExceptionAndSendsNothing()
     {
         await Assert.ThrowsAsync<PlacesNotConfiguredException>(() =>
-            CreateClient(apiKey: null).AutocompleteCitiesAsync("vil", null, Token));
+            CreateClient(apiKey: null).AutocompletePlacesAsync("vil", null, citiesOnly: true, Token));
 
         Assert.Equal(0, _handler.Calls);
     }
