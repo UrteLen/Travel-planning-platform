@@ -8,9 +8,12 @@ using TravelPlanner.Responses;
 
 namespace TravelPlanner.IntegrationTests;
 
+[Collection("Api")]
 public class ChecklistIntegrationTests
 {
-    private const string BaseAddress = "https://localhost:7257";
+    private readonly ApiFactory _factory;
+
+    public ChecklistIntegrationTests(ApiFactory factory) => _factory = factory;
 
     [Fact]
     public async Task AddItem_WhenIdenticalRequestsRunAtOnce_StoresOnlyOneItem()
@@ -78,9 +81,9 @@ public class ChecklistIntegrationTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    private static async Task<HttpClient> CreateLoggedInClientAsync(CancellationToken cancellationToken)
+    private async Task<HttpClient> CreateLoggedInClientAsync(CancellationToken cancellationToken)
     {
-        var client = new HttpClient { BaseAddress = new Uri(BaseAddress) };
+        var client = _factory.CreateClient();
 
         using var registerResponse = await client.PostAsJsonAsync(
             "/api/Auth/register",
