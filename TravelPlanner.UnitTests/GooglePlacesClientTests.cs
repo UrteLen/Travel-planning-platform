@@ -162,6 +162,30 @@ public class GooglePlacesClientTests
     }
 
     [Fact]
+    public async Task GetPlaceLocationAsync_EmptyPeriodsMeanClosedAllWeek()
+    {
+        _handler.Json = """
+            {"id":"p1","displayName":{"text":"Cafe"},"location":{"latitude":54,"longitude":25},"regularOpeningHours":{"periods":[]}}
+            """;
+
+        var place = await CreateClient().GetPlaceLocationAsync("p1", null, Token, includeHours: true);
+
+        Assert.Empty(Assert.IsType<OpeningPeriod[]>(place.WeeklyHours));
+    }
+
+    [Fact]
+    public async Task GetPlaceLocationAsync_MissingPeriodsMeanUnknownHours()
+    {
+        _handler.Json = """
+            {"id":"p1","displayName":{"text":"Cafe"},"location":{"latitude":54,"longitude":25},"regularOpeningHours":{}}
+            """;
+
+        var place = await CreateClient().GetPlaceLocationAsync("p1", null, Token, includeHours: true);
+
+        Assert.Null(place.WeeklyHours);
+    }
+
+    [Fact]
     public async Task GetPlaceLocationAsync_SplitsSaturdayNightAcrossTheWeekBoundary()
     {
         _handler.Json = """

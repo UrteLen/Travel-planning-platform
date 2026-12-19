@@ -91,7 +91,8 @@ public class GooglePlacesClient : IGooglePlacesClient
 
     private static OpeningPeriod[]? GetWeeklyHours(GoogleHours? hours)
     {
-        if (hours?.Periods is not { Length: > 0 } periods) return null;
+        // Missing periods mean unknown hours. An empty list means closed all week.
+        if (hours?.Periods is not { } periods) return null;
 
         var result = new List<OpeningPeriod>();
         foreach (var period in periods)
