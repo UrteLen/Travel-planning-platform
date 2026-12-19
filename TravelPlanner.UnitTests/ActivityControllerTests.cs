@@ -79,7 +79,8 @@ public class ActivityControllerTests
                 request.EstimatedCost,
                 request.Optional,
                 request.OpeningTime,
-                request.ClosingTime)
+                request.ClosingTime,
+                request.WeeklyHours)
             .Returns(activity);
         var controller = new ActivityController(service);
 

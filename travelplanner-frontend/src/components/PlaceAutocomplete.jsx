@@ -7,7 +7,7 @@ async function getJson(url) {
   return res.json();
 }
 
-export default function PlaceAutocomplete({ apiBase, citiesOnly = false, label, value, onValueChange, onSelect, placeholder, required }) {
+export default function PlaceAutocomplete({ apiBase, citiesOnly = false, includeHours = false, label, value, onValueChange, onSelect, placeholder, required }) {
   const [typing, setTyping] = useState(false);
   const [suggestionState, setSuggestionState] = useState({ query: '', items: [] });
   const [sessionToken, setSessionToken] = useState(() => crypto.randomUUID());
@@ -44,6 +44,7 @@ export default function PlaceAutocomplete({ apiBase, citiesOnly = false, label, 
     setResolving(true);
     try {
       const params = new URLSearchParams({ sessionToken });
+      if (includeHours) params.set('includeHours', 'true');
       const location = await getJson(
         `${apiBase}/recommendations/${resource}/${encodeURIComponent(suggestion.placeId)}?${params}`);
       if (!Number.isFinite(location.latitude) || Math.abs(location.latitude) > 90 ||
@@ -51,7 +52,7 @@ export default function PlaceAutocomplete({ apiBase, citiesOnly = false, label, 
         throw new Error('Location unavailable. Choose another suggestion.');
       }
       setError('');
-      onSelect({ name: suggestion.description, latitude: location.latitude, longitude: location.longitude });
+      onSelect({ ...location, name: suggestion.description });
     } catch (err) {
       setError(err.message);
     } finally {

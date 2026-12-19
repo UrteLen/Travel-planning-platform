@@ -172,6 +172,7 @@ public class PlanService
             current.Duration = saved.Duration;
             current.EstimatedCost = saved.EstimatedCost;
             current.IsOptional = saved.IsOptional;
+            current.WeeklyHours = saved.WeeklyHours;
             current.OpeningTime = saved.OpeningTime;
             current.ClosingTime = saved.ClosingTime;
             current.Votes = new Dictionary<Guid, VoteType>(saved.Votes);
@@ -185,6 +186,7 @@ public class PlanService
             Name = activity.Name,
             Location = activity.Location,
             VisitDuration = activity.Duration,
+            WeeklyHours = activity.WeeklyHours,
             OpeningTime = activity.OpeningTime ?? TimeSpan.Zero,
             ClosingTime = activity.ClosingTime ?? TimeSpan.Zero
         };

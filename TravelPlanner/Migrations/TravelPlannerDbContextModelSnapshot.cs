@@ -319,6 +319,9 @@ namespace TravelPlanner.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("WeeklyHours")
+                        .HasColumnType("jsonb");
+
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Location", "TravelPlanner.Models.TripActivity.Location#GeoLocation", b1 =>
                         {
                             b1.IsRequired();

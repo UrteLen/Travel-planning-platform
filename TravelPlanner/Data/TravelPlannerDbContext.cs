@@ -30,6 +30,13 @@ public class TravelPlannerDbContext : DbContext
         modelBuilder.Entity<PlannedVisit>().Property(v => v.Id).ValueGeneratedNever();
         modelBuilder.Entity<Place>().Property(p => p.Id).ValueGeneratedNever();
 
+        modelBuilder.Entity<TripActivity>()
+            .Property(a => a.WeeklyHours)
+            .HasColumnType("jsonb")
+            .HasConversion(
+                hours => JsonSerializer.Serialize(hours, (JsonSerializerOptions?)null),
+                json => JsonSerializer.Deserialize<WeeklyHours>(json, (JsonSerializerOptions?)null));
+
         // Dictionaries are stored as JSON columns.
         modelBuilder.Entity<Budget>()
             .Property(b => b.CategoryLimits)

@@ -33,6 +33,11 @@ public class ActivitySchedulingService
 
     public bool HasOpeningHoursConflict(ScheduledActivity scheduled)
     {
+        if (scheduled.Activity.WeeklyHours is { } hours)
+        {
+            return !hours.CanVisit(scheduled.StartTime, scheduled.Activity.Duration);
+        }
+
         var openingTime = scheduled.Activity.OpeningTime;
         var closingTime = scheduled.Activity.ClosingTime;
 

@@ -8,6 +8,7 @@ public class TripActivity : IHasId
     public string Name { get; set; } = string.Empty;
     public Category Category { get; set; } = Category.Activities;
     public GeoLocation Location { get; set; }
+    public WeeklyHours? WeeklyHours { get; set; }
     public TimeSpan Duration { get; set; }
     public decimal EstimatedCost { get; set; }
     public bool IsOptional { get; set; }
@@ -89,6 +90,7 @@ public class TripActivity : IHasId
             IsOptional)
         {
             Id = Id,
+            WeeklyHours = WeeklyHours,
             OpeningTime = OpeningTime,
             ClosingTime = ClosingTime,
             Votes = new Dictionary<Guid, VoteType>(Votes)

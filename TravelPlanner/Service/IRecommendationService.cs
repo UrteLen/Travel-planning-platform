@@ -14,7 +14,8 @@ public interface IRecommendationService
     Task<PlaceLocationResponse> GetCityLocationAsync(
         string placeId,
         string? sessionToken,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        bool includeHours = false);
 
     Task<IReadOnlyList<RecommendationResponse>> GetRecommendationsAsync(
         double latitude,

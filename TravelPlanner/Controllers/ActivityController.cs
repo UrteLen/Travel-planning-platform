@@ -35,14 +35,15 @@ public class ActivityController : ControllerBase
                 request.EstimatedCost,
                 request.Optional,
                 request.OpeningTime,
-                request.ClosingTime);
+                request.ClosingTime,
+                request.WeeklyHours);
 
             if (activity is null)
             {
                 return NotFound("Trip not found.");
             }
 
-            return Ok(ToActivityResponse(activity));
+            return Ok(ActivityResponse.FromActivity(activity));
         }
         catch (ArgumentException ex)
         {
@@ -76,14 +77,7 @@ public class ActivityController : ControllerBase
                 return NotFound("Trip not found.");
             }
 
-            var responses = new List<ActivityResponse>();
-
-            foreach (var activity in activities)
-            {
-                responses.Add(ToActivityResponse(activity));
-            }
-
-            return Ok(responses);
+            return Ok(activities.Select(ActivityResponse.FromActivity).ToList());
         }
         catch (JsonException)
         {
@@ -109,7 +103,7 @@ public class ActivityController : ControllerBase
             return NotFound("Trip not found.");
         }
 
-        return Ok(activities.Select(ToActivityResponse).ToList());
+        return Ok(activities.Select(ActivityResponse.FromActivity).ToList());
     }
 
     [HttpGet("selected")]
@@ -131,20 +125,6 @@ public class ActivityController : ControllerBase
             return NotFound("Trip not found.");
         }
 
-        return Ok(activities.Select(ToActivityResponse).ToList());
-    }
-
-    private ActivityResponse ToActivityResponse(TripActivity activity)
-    {
-        return new ActivityResponse(
-            activity.Id,
-            activity.Name,
-            activity.Category,
-            new GeoLocationResponse(activity.Location.Latitude, activity.Location.Longitude),
-            activity.Duration,
-            activity.EstimatedCost,
-            activity.IsOptional,
-            activity.OpeningTime,
-            activity.ClosingTime);
+        return Ok(activities.Select(ActivityResponse.FromActivity).ToList());
     }
 }

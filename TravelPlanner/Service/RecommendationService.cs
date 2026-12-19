@@ -35,14 +35,15 @@ public class RecommendationService : IRecommendationService
     public async Task<PlaceLocationResponse> GetCityLocationAsync(
         string placeId,
         string? sessionToken,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeHours = false)
     {
         if (string.IsNullOrWhiteSpace(placeId))
         {
             throw new ArgumentException("Place id is required.");
         }
 
-        return await _placesClient.GetPlaceLocationAsync(placeId.Trim(), sessionToken, cancellationToken);
+        return await _placesClient.GetPlaceLocationAsync(placeId.Trim(), sessionToken, cancellationToken, includeHours);
     }
 
     public async Task<IReadOnlyList<RecommendationResponse>> GetRecommendationsAsync(

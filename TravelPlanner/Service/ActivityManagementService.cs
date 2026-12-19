@@ -41,7 +41,8 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         decimal estimatedCost = 0m,
         bool optional = true,
         TimeSpan? openingTime = null,
-        TimeSpan? closingTime = null)
+        TimeSpan? closingTime = null,
+        OpeningPeriod[]? weeklyHours = null)
     {
         if (!EnumParser<Category>.TryParseDefined(category, out var parsedCategory))
         {
@@ -54,6 +55,12 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
                 "Activity duration must be a finite number greater than zero.");
         }
 
+        if (weeklyHours is not null && (openingTime.HasValue || closingTime.HasValue))
+        {
+            throw new ArgumentException("Choose either weekly or daily opening hours.");
+        }
+
+        var hours = weeklyHours is null ? null : new WeeklyHours(weeklyHours);
         var location = new GeoLocation(latitude, longitude);
         var duration = TimeSpan.FromHours(durationHours);
 
@@ -77,6 +84,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
             optional,
             openingTime,
             closingTime);
+        activity.WeeklyHours = hours;
 
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -422,7 +430,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
     private static ActivityTiming GetActivityTiming(TripActivity activity)
     {
         return new ActivityTiming(
-            activity.Id, activity.Location, activity.Duration, activity.OpeningTime, activity.ClosingTime);
+            activity.Id, activity.Location, activity.Duration, activity.OpeningTime, activity.ClosingTime, activity.WeeklyHours);
     }
 
     private sealed record ScheduleState(DateTime StartDate, DateTime EndDate, ScheduleEntryState[] Entries);
@@ -434,7 +442,8 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         GeoLocation Location,
         TimeSpan Duration,
         TimeSpan? OpeningTime,
-        TimeSpan? ClosingTime);
+        TimeSpan? ClosingTime,
+        WeeklyHours? WeeklyHours);
 
     private Task<List<TripActivity>?> FindTripActivitiesAsync(Guid tripId)
     {

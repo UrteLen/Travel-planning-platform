@@ -72,11 +72,12 @@ public class RecommendationsController : ControllerBase
     public async Task<IActionResult> GetCityAsync(
         string placeId,
         [FromQuery] string? sessionToken,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeHours = false)
     {
         try
         {
-            var location = await _recommendationService.GetCityLocationAsync(placeId, sessionToken, cancellationToken);
+            var location = await _recommendationService.GetCityLocationAsync(placeId, sessionToken, cancellationToken, includeHours);
 
             return Ok(location);
         }

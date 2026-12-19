@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using TravelPlanner.Exceptions;
+using TravelPlanner.Models;
 using TravelPlanner.Responses;
 
 namespace TravelPlanner.Service;
@@ -51,7 +52,8 @@ public class GooglePlacesClient : IGooglePlacesClient
     public async Task<PlaceLocationResponse> GetPlaceLocationAsync(
         string placeId,
         string? sessionToken,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeHours = false)
     {
         var url = BaseUrl + "places/" + Uri.EscapeDataString(placeId);
 
@@ -62,7 +64,8 @@ public class GooglePlacesClient : IGooglePlacesClient
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
 
-        using var response = await SendAsync(request, "id,displayName,location", cancellationToken);
+        var fields = includeHours ? "id,displayName,location,regularOpeningHours.periods" : "id,displayName,location";
+        using var response = await SendAsync(request, fields, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
@@ -82,7 +85,38 @@ public class GooglePlacesClient : IGooglePlacesClient
             place.Id,
             place.DisplayName.Text,
             place.Location.Latitude,
-            place.Location.Longitude);
+            place.Location.Longitude,
+            includeHours ? GetWeeklyHours(place.RegularOpeningHours) : null);
+    }
+
+    private static OpeningPeriod[]? GetWeeklyHours(GoogleHours? hours)
+    {
+        // Missing periods mean unknown hours. An empty list means closed all week.
+        if (hours?.Periods is not { } periods) return null;
+
+        var result = new List<OpeningPeriod>();
+        foreach (var period in periods)
+        {
+            if (period.Open is not { IsValid: true } open) return null;
+            if (period.Close is null && periods.Length == 1 && open.Day == 0 && open.Minutes == 0)
+            {
+                return Enumerable.Range(0, WeeklyHours.DaysPerWeek).Select(day => new OpeningPeriod(day, 0, WeeklyHours.MinutesPerDay)).ToArray();
+            }
+
+            if (period.Close is not { IsValid: true } close) return null;
+
+            // Split overnight periods at local midnight, including Saturday to Sunday.
+            var days = (close.Day - open.Day + WeeklyHours.DaysPerWeek) % WeeklyHours.DaysPerWeek;
+            if (days == 0 && close.Minutes <= open.Minutes) return null;
+            for (var offset = 0; offset <= days; offset++)
+            {
+                var start = offset == 0 ? open.Minutes : 0;
+                var end = offset == days ? close.Minutes : WeeklyHours.MinutesPerDay;
+                if (start < end) result.Add(new OpeningPeriod((open.Day + offset) % WeeklyHours.DaysPerWeek, start, end));
+            }
+        }
+
+        return result.ToArray();
     }
 
     private const int MaxSearchPages = 2;
@@ -226,7 +260,14 @@ public class GooglePlacesClient : IGooglePlacesClient
 
     private sealed record AutocompleteResponse(List<Suggestion>? Suggestions);
 
-    private sealed record PlaceDetails(string? Id, LocalizedText? DisplayName, LatLng? Location);
+    private sealed record PlaceDetails(string? Id, LocalizedText? DisplayName, LatLng? Location, GoogleHours? RegularOpeningHours);
+    private sealed record GoogleHours(GooglePeriod[]? Periods);
+    private sealed record GooglePeriod(GooglePoint? Open, GooglePoint? Close);
+    private sealed record GooglePoint(int Day, int Hour, int Minute)
+    {
+        public bool IsValid => Day is >= 0 and < WeeklyHours.DaysPerWeek && Hour is >= 0 and < 24 && Minute is >= 0 and < 60;
+        public int Minutes => Hour * 60 + Minute;
+    }
 
     private sealed record PlaceResult(
         string? Id,
