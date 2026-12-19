@@ -70,6 +70,30 @@ public class RecommendationsControllerTests
     }
 
     [Fact]
+    public async Task SearchCitiesAsync_AsksForCitiesOnly()
+    {
+        var service = new RecommendationServiceStub();
+        var controller = new RecommendationsController(service);
+
+        await controller.SearchCitiesAsync("vil", null, Token);
+
+        Assert.Equal(true, service.LastCitiesOnly);
+    }
+
+    [Fact]
+    public async Task SearchPlacesAsync_ReturnsTheSuggestionsAndAsksForAllPlaces()
+    {
+        var suggestions = new List<PlaceSuggestionResponse> { new("p1", "Gedimino pr. 1, Vilnius") };
+        var service = new RecommendationServiceStub { Suggestions = suggestions };
+        var controller = new RecommendationsController(service);
+
+        var result = await controller.SearchPlacesAsync("gedim", "session", Token);
+
+        Assert.Same(suggestions, Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Equal(false, service.LastCitiesOnly);
+    }
+
+    [Fact]
     public async Task GetCityAsync_WhenFound_ReturnsTheLocation()
     {
         var location = new PlaceLocationResponse("p1", "Vilnius", 54.6872, 25.2797);
@@ -105,6 +129,7 @@ public class RecommendationsControllerTests
         public RecommendationCategory LastCategory { get; private set; }
         public string? LastText { get; private set; }
         public string? LastPlaceId { get; private set; }
+        public bool? LastCitiesOnly { get; private set; }
 
         public Task<IReadOnlyList<PlaceSuggestionResponse>> SearchPlacesAsync(
             string? text,
@@ -113,6 +138,7 @@ public class RecommendationsControllerTests
             CancellationToken cancellationToken)
         {
             LastText = text;
+            LastCitiesOnly = citiesOnly;
 
             return Task.FromResult(Suggestions);
         }
