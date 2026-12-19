@@ -57,10 +57,19 @@ function formatScheduleRange(startTime, endTime) {
   return `${startText} – ${endText}`;
 }
 
+function hoursForPlace(place) {
+  return {
+    weeklyHours: place?.weeklyHours ?? null,
+    dailyHours: !place?.weeklyHours,
+    editingHours: false,
+    openingTime: '',
+    closingTime: ''
+  };
+}
+
 const initialForm = () => ({
   name: '', category: 'Activities', durationHours: '', estimatedCost: '',
-  location: '', place: null, weeklyHours: null, dailyHours: false, editingHours: false,
-  optional: true, openingTime: '', closingTime: ''
+  location: '', place: null, optional: true, ...hoursForPlace(null)
 });
 
 function initialScheduleTime(startDate, endDate) {
@@ -155,6 +164,18 @@ export default function ActivitiesPanel({
     if (sort === 'price') return [...list].sort((a, b) => a.estimatedCost - b.estimatedCost);
     return list;
   }, [activities, category, sort]);
+
+  function handleLocationChange(location) {
+    setForm(f => ({ ...f, location, place: null, ...hoursForPlace(null) }));
+  }
+
+  function handlePlaceSelect(place) {
+    setForm(f => ({ ...f, location: place.name, place, ...hoursForPlace(place) }));
+  }
+
+  function restoreGoogleHours() {
+    setForm(f => ({ ...f, ...hoursForPlace(f.place) }));
+  }
 
   async function addActivity(event) {
     event.preventDefault();
@@ -379,8 +400,8 @@ export default function ActivitiesPanel({
             label="Location"
             placeholder="Search for a place or address"
             value={form.location}
-            onValueChange={location => setForm(f => ({ ...f, location, place: null, weeklyHours: null, openingTime: '', closingTime: '' }))}
-            onSelect={place => setForm(f => ({ ...f, location: place.name, place, dailyHours: !place.weeklyHours, editingHours: false, openingTime: '', closingTime: '', weeklyHours: place.weeklyHours ?? null }))}
+            onValueChange={handleLocationChange}
+            onSelect={handlePlaceSelect}
             required
           />
           {form.place && !form.editingHours && (
@@ -398,11 +419,7 @@ export default function ActivitiesPanel({
           )}
           {form.place && form.editingHours && form.place.weeklyHours && (
             <div>
-              <button type="button" className="btn-secondary"
-                      onClick={() => setForm(f => ({
-                        ...f, openingTime: '', closingTime: '', editingHours: false,
-                        dailyHours: false, weeklyHours: f.place.weeklyHours
-                      }))}>
+              <button type="button" className="btn-secondary" onClick={restoreGoogleHours}>
                 Restore Google opening hours
               </button>
             </div>
