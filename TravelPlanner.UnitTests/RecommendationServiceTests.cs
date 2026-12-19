@@ -79,6 +79,16 @@ public class RecommendationServiceTests
         Assert.Equal("vil", _client.LastAutocompleteInput);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SearchPlacesAsync_PassesCitiesOnlyOnToGoogle(bool citiesOnly)
+    {
+        await _service.SearchPlacesAsync("vil", null, citiesOnly, Token);
+
+        Assert.Equal(citiesOnly, _client.LastCitiesOnly);
+    }
+
     [Fact]
     public async Task GetCityLocationAsync_WhenPlaceIdIsEmpty_ThrowsArgumentException()
     {
@@ -107,6 +117,7 @@ public class RecommendationServiceTests
         public int AutocompleteCalls { get; private set; }
         public string? LastAutocompleteInput { get; private set; }
         public string? LastTextQuery { get; private set; }
+        public bool? LastCitiesOnly { get; private set; }
 
         public Task<IReadOnlyList<PlaceSuggestionResponse>> AutocompletePlacesAsync(
             string input,
@@ -116,6 +127,7 @@ public class RecommendationServiceTests
         {
             AutocompleteCalls++;
             LastAutocompleteInput = input;
+            LastCitiesOnly = citiesOnly;
 
             return Task.FromResult<IReadOnlyList<PlaceSuggestionResponse>>(Suggestions);
         }
