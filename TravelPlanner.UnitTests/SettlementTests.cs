@@ -2,15 +2,24 @@ using TravelPlanner.Enums;
 using TravelPlanner.Extensions;
 using TravelPlanner.Models;
 using TravelPlanner.Service;
+using NSubstitute;
 
 namespace TravelPlanner.UnitTests;
 
 public class SettlementTests
 {
+    private static IBudgetService CreateBudgetService()
+    {
+        var budgetService = Substitute.For<IBudgetService>();
+        budgetService.GetTotalActualSpend(Arg.Any<Budget>())
+            .Returns(call => call.Arg<Budget>().Expenses.Sum(expense => expense.Amount));
+
+        return budgetService;
+    }
+
     private static SettlementService CreateService()
     {
-        var budgetService = new BudgetService(null!, null!);
-        return new SettlementService(budgetService, null!);
+        return new SettlementService(CreateBudgetService(), Substitute.For<ITripService>());
     }
 
     [Fact]
@@ -153,5 +162,35 @@ public class SettlementTests
         Assert.Equal(2, settlements.Count);
         Assert.All(settlements, s => Assert.Equal(first.Id, s.ToParticipantId));
         Assert.Equal(66.66m, settlements.Sum(s => s.Amount));
+    }
+
+    [Fact]
+    public async Task GetSettlementAsync_WhenTripIsMissing_ReturnsNull()
+    {
+        var trips = Substitute.For<ITripService>();
+        trips.FindTripForBudgetByCodeAsync("NOPE").Returns((Trip?)null);
+        var service = new SettlementService(CreateBudgetService(), trips);
+
+        Assert.Null(await service.GetSettlementAsync("NOPE"));
+    }
+
+    [Fact]
+    public async Task GetSettlementAsync_ReturnsWhoOwesWhomWithNames()
+    {
+        var urte = new Participant { Name = "Urte" };
+        var ugne = new Participant { Name = "Ugne" };
+        var trip = new Trip();
+        trip.Participants.AddRange(new[] { urte, ugne });
+        trip.Budget.Expenses.Add(new ExpenseEntry(100m, Category.Food, DateTime.UtcNow, urte));
+        var trips = Substitute.For<ITripService>();
+        trips.FindTripForBudgetByCodeAsync("ABC").Returns(trip);
+        var service = new SettlementService(CreateBudgetService(), trips);
+
+        var result = await service.GetSettlementAsync("ABC");
+
+        var payment = Assert.Single(result!);
+        Assert.Equal("Ugne", payment.From);
+        Assert.Equal("Urte", payment.To);
+        Assert.Equal(50m, payment.Amount);
     }
 }
