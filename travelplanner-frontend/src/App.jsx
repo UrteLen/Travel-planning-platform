@@ -8,7 +8,7 @@ import BudgetAlerts from './components/BudgetAlerts';
 import SettlementsPanel from './components/SettlementsPanel';
 import ChecklistPanel from './components/ChecklistPanel';
 import RecommendationsPanel from './components/RecommendationsPanel';
-import CityAutocomplete from './components/CityAutocomplete';
+import PlaceAutocomplete from './components/PlaceAutocomplete';
 import { readError } from './apiError';
 import HelpTip from './components/HelpTip';
 import AuthPanel from './components/AuthPanel';
@@ -55,7 +55,7 @@ export default function App() {
   const [categoryLimits, setCategoryLimits] = useState({ Food: '', Transport: '', Activities: '', Accommodation: '' });
   const [newParticipantName, setNewParticipantName] = useState('');
 
-  const [planForm, setPlanForm] = useState({ startLat: '54.6872', startLon: '25.2797', startTime: '', speedKmh: '40', changedBy: 'Organizer' });
+  const [planForm, setPlanForm] = useState({ startLocation: '', startPlace: null, startTime: '', speedKmh: '40', changedBy: 'Organizer' });
   const [planResult, setPlanResult] = useState([]);
 
   const sessionRef = useRef(0);
@@ -153,7 +153,7 @@ export default function App() {
 
     setActiveParticipantId(selected?.id || '');
     setCurrentTrip(tripData);
-    setPlanForm(prev => ({ ...prev, startLat: '54.6872', startLon: '25.2797', speedKmh: '40', startTime: `${tripData.startDate.slice(0, 10)}T09:00` }));
+    setPlanForm(prev => ({ ...prev, startLocation: '', startPlace: null, speedKmh: '40', startTime: `${tripData.startDate.slice(0, 10)}T09:00` }));
     setCalendarFocus('');
     setErrorMessage('');
 
@@ -440,16 +440,10 @@ async function handleGeneratePlan(e) {
   e.preventDefault();
   if (!currentTrip?.id || !currentTrip?.inviteCode) return;
 
-  const lat = parseFloat(planForm.startLat);
-  const lon = parseFloat(planForm.startLon);
   const speed = parseFloat(planForm.speedKmh);
 
-  if (isNaN(lat) || lat < -90 || lat > 90) {
-    setErrorMessage('Latitude must be between -90 and 90.');
-    return;
-  }
-  if (isNaN(lon) || lon < -180 || lon > 180) {
-    setErrorMessage('Longitude must be between -180 and 180.');
+  if (!planForm.startPlace) {
+    setErrorMessage('Select a starting location from the suggestions.');
     return;
   }
   if (isNaN(speed) || speed <= 0) {
@@ -470,8 +464,8 @@ async function handleGeneratePlan(e) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        startLatitude: lat,
-        startLongitude: lon,
+        startLatitude: planForm.startPlace.latitude,
+        startLongitude: planForm.startPlace.longitude,
         startTime: planForm.startTime,
         speedKmh: speed,
         changedBy: Object.values(currentTrip.participants || {}).find(p => p.id === activeParticipantId)?.name || planForm.changedBy
@@ -592,7 +586,7 @@ async function handleGeneratePlan(e) {
               <h2>Plan a new trip</h2>
               <form onSubmit={handleCreateTrip} className="form-grid">
                 <label className="form-field">Trip name<input  value={createForm.name} onChange={e => setCreateForm({...createForm, name: e.target.value})} required /></label>
-                <CityAutocomplete
+                <PlaceAutocomplete citiesOnly
                   apiBase={API_BASE}
                   label="Destination"
                   value={createForm.destination}
@@ -817,8 +811,6 @@ async function handleGeneratePlan(e) {
                 onParticipantChange={setActiveParticipantId}
                 tripStartDate={currentTrip.startDate}
                 tripEndDate={currentTrip.endDate}
-                defaultLatitude={planForm.startLat || undefined}
-                defaultLongitude={planForm.startLon || undefined}
                 onScheduleChange={() => setScheduleRevision(value => value + 1)}
                 onOpenCalendar={date => {
                   setCalendarFocus(date || currentTrip.startDate.slice(0, 10));
@@ -836,11 +828,18 @@ async function handleGeneratePlan(e) {
             </h3>
             <p className="text-muted">Generates a separate route; your manual schedule stays unchanged.</p>
             <form onSubmit={handleGeneratePlan} className="form-grid" style={{ marginBottom: '20px' }}>
-              <label className="form-field">Start Latitude<input type="number" step="any"  value={planForm.startLat} onChange={e => setPlanForm({...planForm, startLat: e.target.value})} required /></label>
-              <label className="form-field">Start Longitude<input type="number" step="any"  value={planForm.startLon} onChange={e => setPlanForm({...planForm, startLon: e.target.value})} required /></label>
+              <PlaceAutocomplete
+                apiBase={API_BASE}
+                label="Starting location"
+                placeholder="Search for a place or address"
+                value={planForm.startLocation}
+                onValueChange={startLocation => setPlanForm(f => ({ ...f, startLocation, startPlace: null }))}
+                onSelect={startPlace => setPlanForm(f => ({ ...f, startLocation: startPlace.name, startPlace }))}
+                required
+              />
               <label className="form-field">Route Start Date and Time<input type="datetime-local" value={planForm.startTime} onChange={e => setPlanForm({...planForm, startTime: e.target.value})} required /></label>
               <label className="form-field">Travel Speed (km/h)<input type="number" min="1"  value={planForm.speedKmh} onChange={e => setPlanForm({...planForm, speedKmh: e.target.value})} required /></label>
-              <button type="submit" className="btn-primary" style={{ gridColumn: '1 / -1' }} disabled={loading}>{loading ? 'Generating...' : 'Generate Route'}</button>
+              <button type="submit" className="btn-primary" style={{ gridColumn: '1 / -1' }} disabled={loading || !planForm.startPlace}>{loading ? 'Generating...' : 'Generate Route'}</button>
             </form>
 
             <h3>Last Generated Route</h3>

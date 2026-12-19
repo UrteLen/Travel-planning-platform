@@ -7,14 +7,14 @@ async function getJson(url) {
   return res.json();
 }
 
-// Text field that suggests cities while the user types.
-// onValueChange(text) is called on every edit; onSelect({ name, latitude, longitude }) when a city is chosen.
-export default function CityAutocomplete({ apiBase, label, value, onValueChange, onSelect, placeholder, required }) {
+export default function PlaceAutocomplete({ apiBase, citiesOnly = false, label, value, onValueChange, onSelect, placeholder, required }) {
   const [typing, setTyping] = useState(false);
   const [suggestionState, setSuggestionState] = useState({ query: '', items: [] });
   const [sessionToken, setSessionToken] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
 
+  const [resolving, setResolving] = useState(false);
+  const resource = citiesOnly ? 'cities' : 'places';
   const query = value.trim();
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export default function CityAutocomplete({ apiBase, label, value, onValueChange,
     let cancelled = false;
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ text: query, sessionToken });
-      getJson(`${apiBase}/recommendations/cities?${params}`)
+      getJson(`${apiBase}/recommendations/${resource}?${params}`)
         .then(items => { if (!cancelled) setSuggestionState({ query, items }); })
         .catch(err => { if (!cancelled) setError(err.message); });
     }, 300);
@@ -30,9 +30,10 @@ export default function CityAutocomplete({ apiBase, label, value, onValueChange,
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [apiBase, typing, query, sessionToken]);
+  }, [apiBase, resource, typing, query, sessionToken]);
 
   function handleChange(text) {
+    setSuggestionState({ query: '', items: [] });
     setTyping(true);
     setError('');
     onValueChange(text);
@@ -40,15 +41,21 @@ export default function CityAutocomplete({ apiBase, label, value, onValueChange,
 
   async function choose(suggestion) {
     setTyping(false);
+    setResolving(true);
     try {
       const params = new URLSearchParams({ sessionToken });
       const location = await getJson(
-        `${apiBase}/recommendations/cities/${encodeURIComponent(suggestion.placeId)}?${params}`);
+        `${apiBase}/recommendations/${resource}/${encodeURIComponent(suggestion.placeId)}?${params}`);
+      if (!Number.isFinite(location.latitude) || Math.abs(location.latitude) > 90 ||
+          !Number.isFinite(location.longitude) || Math.abs(location.longitude) > 180) {
+        throw new Error('Location unavailable. Choose another suggestion.');
+      }
       setError('');
       onSelect({ name: suggestion.description, latitude: location.latitude, longitude: location.longitude });
     } catch (err) {
       setError(err.message);
     } finally {
+      setResolving(false);
       setSessionToken(crypto.randomUUID());
     }
   }
@@ -60,6 +67,7 @@ export default function CityAutocomplete({ apiBase, label, value, onValueChange,
       <label className="form-field">{label}
         <input
           value={value}
+          readOnly={resolving}
           onChange={e => handleChange(e.target.value)}
           onKeyDown={e => { if (e.key === 'Escape') setTyping(false); }}
           placeholder={placeholder}
@@ -67,6 +75,11 @@ export default function CityAutocomplete({ apiBase, label, value, onValueChange,
           required={required}
         />
       </label>
+      {!citiesOnly && typing && query && !error && <small>Select a location from the suggestions.</small>}
+      {resolving && <p role="status">Getting location…</p>}
+      {typing && query.length >= 2 && suggestionState.query === query && !suggestions.length && !error && (
+        <p role="status">No matches found. Try a different name or address.</p>
+      )}
       {error && <p className="panel-error">{error}</p>}
       {suggestions.length > 0 && (
         <div className="menu-panel" role="menu" style={{ right: 0 }}>
