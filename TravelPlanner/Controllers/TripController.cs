@@ -119,21 +119,7 @@ public class TripController : ControllerBase
                 participant.Name,
                 participant.Role));
 
-        var activities = trip.Activities.Select(activity =>
-                new ActivityResponse(
-                    activity.Id,
-                    activity.Name,
-                    activity.Category,
-                    new GeoLocationResponse(
-                        activity.Location.Latitude,
-                        activity.Location.Longitude),
-                    activity.Duration,
-                    activity.EstimatedCost,
-                    activity.IsOptional,
-                    activity.OpeningTime,
-                    activity.ClosingTime,
-                    activity.WeeklyHours?.Periods.ToArray()))
-            .ToList();
+        var activities = trip.Activities.Select(ActivityResponse.FromActivity).ToList();
 
         var expenses = trip.Budget.Expenses.Select(expense =>
                 new ExpenseResponse(

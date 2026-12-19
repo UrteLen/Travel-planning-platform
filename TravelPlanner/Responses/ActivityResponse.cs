@@ -13,4 +13,20 @@ public record ActivityResponse(
     bool IsOptional,
     TimeSpan? OpeningTime,
     TimeSpan? ClosingTime,
-    OpeningPeriod[]? WeeklyHours = null);
+    OpeningPeriod[]? WeeklyHours = null)
+{
+    public static ActivityResponse FromActivity(TripActivity activity)
+    {
+        return new ActivityResponse(
+            activity.Id,
+            activity.Name,
+            activity.Category,
+            new GeoLocationResponse(activity.Location.Latitude, activity.Location.Longitude),
+            activity.Duration,
+            activity.EstimatedCost,
+            activity.IsOptional,
+            activity.OpeningTime,
+            activity.ClosingTime,
+            activity.WeeklyHours?.Periods.ToArray());
+    }
+}
