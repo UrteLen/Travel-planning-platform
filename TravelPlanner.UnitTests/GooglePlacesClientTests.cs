@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using TravelPlanner.Exceptions;
+using TravelPlanner.Models;
 using TravelPlanner.Service;
 
 namespace TravelPlanner.UnitTests;
@@ -62,6 +63,8 @@ public class GooglePlacesClientTests
 
         Assert.Equal("p1", result.PlaceId);
         Assert.Equal("Vilnius", result.Name);
+        Assert.Null(result.WeeklyHours);
+        Assert.DoesNotContain("regularOpeningHours", _handler.FieldMask!);
         Assert.Equal(54.6872, result.Latitude);
         Assert.Equal(25.2797, result.Longitude);
     }
@@ -156,6 +159,38 @@ public class GooglePlacesClientTests
 
         await Assert.ThrowsAsync<PlacesProviderException>(() =>
             CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, Token));
+    }
+
+    [Fact]
+    public async Task GetPlaceLocationAsync_SplitsSaturdayNightAcrossTheWeekBoundary()
+    {
+        _handler.Json = """
+            {"id":"p1","displayName":{"text":"Cafe"},"location":{"latitude":54,"longitude":25},
+             "regularOpeningHours":{"periods":[{"open":{"day":6,"hour":22,"minute":30},"close":{"day":0,"hour":2}}]}}
+            """;
+
+        var place = await CreateClient().GetPlaceLocationAsync("p1", null, Token, includeHours: true);
+
+        Assert.Contains("regularOpeningHours", _handler.FieldMask!);
+        var hours = new WeeklyHours(Assert.IsType<OpeningPeriod[]>(place.WeeklyHours));
+        var saturday = new DateTime(2026, 12, 19, 23, 0, 0);
+        Assert.True(hours.CanVisit(saturday, TimeSpan.FromHours(3)));
+        Assert.False(hours.CanVisit(saturday, TimeSpan.FromMinutes(181)));
+        Assert.False(hours.CanVisit(saturday.AddDays(1), TimeSpan.FromHours(1)));
+    }
+
+    [Fact]
+    public async Task GetPlaceLocationAsync_RecognizesAlwaysOpenWithoutClosingTime()
+    {
+        _handler.Json = """
+            {"id":"p1","displayName":{"text":"Park"},"location":{"latitude":54,"longitude":25},
+             "regularOpeningHours":{"periods":[{"open":{"day":0,"hour":0,"minute":0}}]}}
+            """;
+
+        var place = await CreateClient().GetPlaceLocationAsync("p1", null, Token, includeHours: true);
+
+        var hours = new WeeklyHours(Assert.IsType<OpeningPeriod[]>(place.WeeklyHours));
+        Assert.True(hours.CanVisit(new DateTime(2026, 12, 19), TimeSpan.FromDays(8)));
     }
 
     private sealed class StubHandler : HttpMessageHandler

@@ -13,7 +13,8 @@ public interface IGooglePlacesClient
     Task<PlaceLocationResponse> GetPlaceLocationAsync(
         string placeId,
         string? sessionToken,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        bool includeHours = false);
 
     Task<IReadOnlyList<RecommendationResponse>> SearchPlacesAsync(
         string textQuery,

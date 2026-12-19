@@ -135,7 +135,8 @@ public class RecommendationServiceTests
         public Task<PlaceLocationResponse> GetPlaceLocationAsync(
             string placeId,
             string? sessionToken,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool includeHours = false)
         {
             return Task.FromResult(new PlaceLocationResponse(placeId, "Vilnius", 54.6872, 25.2797));
         }
