@@ -250,6 +250,43 @@ public class ActivitySchedulingIntegrationTests
     }
 
     [Fact]
+    public async Task WeeklyHours_RejectLunchBreakAndClosedDayAndDelayGeneratedVisit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
+        var day = DateTime.Today.AddDays(3);
+        var weekday = (int)day.DayOfWeek;
+        var url = $"/api/trips/{trip.Id}";
+        var request = new AddActivityRequest("Museum", "Activities", 54, 25, 1,
+            WeeklyHours: [new(weekday, 540, 720), new(weekday, 780, 1020)]);
+
+        using var added = await client.PostAsJsonAsync($"{url}/activities", request, ct);
+        added.EnsureSuccessStatusCode();
+        var activities = await client.GetFromJsonAsync<JsonElement[]>($"{url}/activities/prioritized", ct);
+        var activity = Assert.Single(activities!);
+        Assert.Equal(2, activity.GetProperty("weeklyHours").GetArrayLength());
+        var id = activity.GetProperty("id").GetGuid();
+        var arrival = day.AddHours(11.5);
+        var schedule = new ScheduleActivityRequest(id, arrival, ScheduleTravelMode.Walk);
+        foreach (var time in new[] { arrival, day.AddDays(1).AddHours(10) })
+        {
+            using var rejected = await client.PostAsJsonAsync($"{url}/scheduled-activities", schedule with { StartTime = time }, ct);
+            Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+        }
+
+        using var plan = await client.PostAsJsonAsync($"/api/Plan/{trip.Id}/generate",
+            new GeneratePlanRequest(54, 25, arrival, 30, "Organizer"), ct);
+        plan.EnsureSuccessStatusCode();
+        var visits = await plan.Content.ReadFromJsonAsync<JsonElement[]>(ct);
+        Assert.Equal(day.AddHours(13), Assert.Single(visits!).GetProperty("arrivalTime").GetDateTime());
+
+        using var saved = await client.PostAsJsonAsync($"{url}/scheduled-activities",
+            schedule with { StartTime = day.AddHours(16) }, ct);
+        saved.EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task AddActivity_RejectsOverlappingWeeklyHours()
     {
         var ct = TestContext.Current.CancellationToken;

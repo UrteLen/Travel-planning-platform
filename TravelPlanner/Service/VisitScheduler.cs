@@ -6,6 +6,11 @@ public class VisitScheduler : IVisitScheduler
 {
     public bool TrySchedule(DateTime arrival, Place place, out DateTime start, out DateTime end)
     {
+        if (place.WeeklyHours is { } hours)
+        {
+            return hours.TrySchedule(arrival, place.VisitDuration, out start, out end);
+        }
+
         bool isOpen24_7 = place.OpeningTime == TimeSpan.Zero && place.ClosingTime == TimeSpan.Zero;
 
         if (isOpen24_7)
