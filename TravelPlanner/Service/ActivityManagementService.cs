@@ -402,7 +402,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
     {
         var entries = trip.ScheduledActivities
             .OrderBy(entry => entry.Id)
-            .Select(entry => new ScheduleEntryState(entry.Id, entry.StartTime, GetActivityTiming(entry.Activity)))
+            .Select(entry => new ScheduleEntryState(entry.Id, entry.StartTime, entry.TravelMode, GetActivityTiming(entry.Activity)))
             .ToArray();
 
         return new ScheduleState(trip.StartDate, trip.EndDate, entries);
@@ -427,7 +427,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
 
     private sealed record ScheduleState(DateTime StartDate, DateTime EndDate, ScheduleEntryState[] Entries);
 
-    private sealed record ScheduleEntryState(Guid Id, DateTime StartTime, ActivityTiming Activity);
+    private sealed record ScheduleEntryState(Guid Id, DateTime StartTime, ScheduleTravelMode TravelMode, ActivityTiming Activity);
 
     private sealed record ActivityTiming(
         Guid Id,
