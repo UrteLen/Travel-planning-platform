@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace TravelPlanner.Models;
 
 public class Place
@@ -5,7 +7,7 @@ public class Place
     public Guid Id { get; init; } = Guid.NewGuid();
     public required string Name { get; set; }
     public GeoLocation Location { get; set; }
-    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    [NotMapped]
     public WeeklyHours? WeeklyHours { get; set; }
     public TimeSpan VisitDuration { get; set; }
     public TimeSpan OpeningTime { get; set; }

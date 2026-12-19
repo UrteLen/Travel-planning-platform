@@ -4,6 +4,9 @@ public readonly record struct OpeningPeriod(int Day, int StartMinute, int EndMin
 
 public sealed class WeeklyHours : IEquatable<WeeklyHours>
 {
+    internal const int DaysPerWeek = 7;
+    internal const int MinutesPerDay = 24 * 60;
+
     public IReadOnlyList<OpeningPeriod> Periods { get; }
 
     public WeeklyHours(IReadOnlyList<OpeningPeriod> periods)
@@ -12,7 +15,7 @@ public sealed class WeeklyHours : IEquatable<WeeklyHours>
         for (var i = 0; i < sorted.Length; i++)
         {
             var p = sorted[i];
-            if (p.Day is < 0 or > 6 || p.StartMinute < 0 || p.EndMinute > 1440 || p.StartMinute >= p.EndMinute)
+            if (p.Day is < 0 or >= DaysPerWeek || p.StartMinute < 0 || p.EndMinute > MinutesPerDay || p.StartMinute >= p.EndMinute)
             {
                 throw new ArgumentException("Invalid day or opening hours.");
             }
@@ -39,7 +42,7 @@ public sealed class WeeklyHours : IEquatable<WeeklyHours>
             if (period.EndMinute == 0) return false;
 
             cursor = cursor.Date.AddMinutes(period.EndMinute);
-            if (cursor - start >= TimeSpan.FromDays(7)) return true;
+            if (cursor - start >= TimeSpan.FromDays(DaysPerWeek)) return true;
         }
 
         return true;

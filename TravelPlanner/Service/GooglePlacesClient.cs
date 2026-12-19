@@ -100,19 +100,19 @@ public class GooglePlacesClient : IGooglePlacesClient
             if (period.Open is not { IsValid: true } open) return null;
             if (period.Close is null && periods.Length == 1 && open.Day == 0 && open.Minutes == 0)
             {
-                return Enumerable.Range(0, 7).Select(day => new OpeningPeriod(day, 0, 1440)).ToArray();
+                return Enumerable.Range(0, WeeklyHours.DaysPerWeek).Select(day => new OpeningPeriod(day, 0, WeeklyHours.MinutesPerDay)).ToArray();
             }
 
             if (period.Close is not { IsValid: true } close) return null;
 
             // Split overnight periods at local midnight, including Saturday to Sunday.
-            var days = (close.Day - open.Day + 7) % 7;
+            var days = (close.Day - open.Day + WeeklyHours.DaysPerWeek) % WeeklyHours.DaysPerWeek;
             if (days == 0 && close.Minutes <= open.Minutes) return null;
             for (var offset = 0; offset <= days; offset++)
             {
                 var start = offset == 0 ? open.Minutes : 0;
-                var end = offset == days ? close.Minutes : 1440;
-                if (start < end) result.Add(new OpeningPeriod((open.Day + offset) % 7, start, end));
+                var end = offset == days ? close.Minutes : WeeklyHours.MinutesPerDay;
+                if (start < end) result.Add(new OpeningPeriod((open.Day + offset) % WeeklyHours.DaysPerWeek, start, end));
             }
         }
 
@@ -265,7 +265,7 @@ public class GooglePlacesClient : IGooglePlacesClient
     private sealed record GooglePeriod(GooglePoint? Open, GooglePoint? Close);
     private sealed record GooglePoint(int Day, int Hour, int Minute)
     {
-        public bool IsValid => Day is >= 0 and <= 6 && Hour is >= 0 and < 24 && Minute is >= 0 and < 60;
+        public bool IsValid => Day is >= 0 and < WeeklyHours.DaysPerWeek && Hour is >= 0 and < 24 && Minute is >= 0 and < 60;
         public int Minutes => Hour * 60 + Minute;
     }
 
