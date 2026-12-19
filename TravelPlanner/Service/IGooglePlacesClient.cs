@@ -4,9 +4,10 @@ namespace TravelPlanner.Service;
 
 public interface IGooglePlacesClient
 {
-    Task<IReadOnlyList<PlaceSuggestionResponse>> AutocompleteCitiesAsync(
+    Task<IReadOnlyList<PlaceSuggestionResponse>> AutocompletePlacesAsync(
         string input,
         string? sessionToken,
+        bool citiesOnly,
         CancellationToken cancellationToken);
 
     Task<PlaceLocationResponse> GetPlaceLocationAsync(

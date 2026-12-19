@@ -18,15 +18,16 @@ public class GooglePlacesClient : IGooglePlacesClient
         _apiKey = configuration["GooglePlaces:ApiKey"];
     }
 
-    public async Task<IReadOnlyList<PlaceSuggestionResponse>> AutocompleteCitiesAsync(
+    public async Task<IReadOnlyList<PlaceSuggestionResponse>> AutocompletePlacesAsync(
         string input,
         string? sessionToken,
+        bool citiesOnly,
         CancellationToken cancellationToken)
     {
         var body = new
         {
             input,
-            includedPrimaryTypes = new[] { "(cities)" },
+            includedPrimaryTypes = citiesOnly ? new[] { "(cities)" } : Array.Empty<string>(),
             sessionToken
         };
 

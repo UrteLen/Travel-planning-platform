@@ -51,11 +51,23 @@ public class RecommendationsController : ControllerBase
         [FromQuery] string? sessionToken,
         CancellationToken cancellationToken)
     {
-        var suggestions = await _recommendationService.SearchCitiesAsync(text, sessionToken, cancellationToken);
+        var suggestions = await _recommendationService.SearchPlacesAsync(text, sessionToken, citiesOnly: true, cancellationToken);
 
         return Ok(suggestions);
     }
 
+    [HttpGet("places")]
+    public async Task<IActionResult> SearchPlacesAsync(
+        [FromQuery] string? text,
+        [FromQuery] string? sessionToken,
+        CancellationToken cancellationToken)
+    {
+        var suggestions = await _recommendationService.SearchPlacesAsync(text, sessionToken, citiesOnly: false, cancellationToken);
+
+        return Ok(suggestions);
+    }
+
+    [HttpGet("places/{placeId}")]
     [HttpGet("cities/{placeId}")]
     public async Task<IActionResult> GetCityAsync(
         string placeId,

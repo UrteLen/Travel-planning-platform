@@ -6,7 +6,7 @@ namespace TravelPlanner.Service;
 
 public class RecommendationService : IRecommendationService
 {
-    public const int MinCitySearchLength = 2;
+    public const int MinSearchLength = 2;
     public const int SearchRadiusMeters = 10_000;
 
     private readonly IGooglePlacesClient _placesClient;
@@ -16,19 +16,20 @@ public class RecommendationService : IRecommendationService
         _placesClient = placesClient;
     }
 
-    public async Task<IReadOnlyList<PlaceSuggestionResponse>> SearchCitiesAsync(
+    public async Task<IReadOnlyList<PlaceSuggestionResponse>> SearchPlacesAsync(
         string? text,
         string? sessionToken,
+        bool citiesOnly,
         CancellationToken cancellationToken)
     {
         var input = text?.Trim() ?? string.Empty;
 
-        if (input.Length < MinCitySearchLength)
+        if (input.Length < MinSearchLength)
         {
             return Array.Empty<PlaceSuggestionResponse>();
         }
 
-        return await _placesClient.AutocompleteCitiesAsync(input, sessionToken, cancellationToken);
+        return await _placesClient.AutocompletePlacesAsync(input, sessionToken, citiesOnly, cancellationToken);
     }
 
     public async Task<PlaceLocationResponse> GetCityLocationAsync(

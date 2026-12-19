@@ -5,9 +5,10 @@ namespace TravelPlanner.Service;
 
 public interface IRecommendationService
 {
-    Task<IReadOnlyList<PlaceSuggestionResponse>> SearchCitiesAsync(
+    Task<IReadOnlyList<PlaceSuggestionResponse>> SearchPlacesAsync(
         string? text,
         string? sessionToken,
+        bool citiesOnly,
         CancellationToken cancellationToken);
 
     Task<PlaceLocationResponse> GetCityLocationAsync(

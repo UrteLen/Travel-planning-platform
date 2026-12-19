@@ -106,9 +106,10 @@ public class RecommendationsControllerTests
         public string? LastText { get; private set; }
         public string? LastPlaceId { get; private set; }
 
-        public Task<IReadOnlyList<PlaceSuggestionResponse>> SearchCitiesAsync(
+        public Task<IReadOnlyList<PlaceSuggestionResponse>> SearchPlacesAsync(
             string? text,
             string? sessionToken,
+            bool citiesOnly,
             CancellationToken cancellationToken)
         {
             LastText = text;
