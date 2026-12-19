@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import './CalendarPanel.css';
+import TravelTimePreview from './TravelTimePreview';
 
 const API_BASE = import.meta.env.VITE_API_URL
   ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
@@ -52,11 +53,12 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
   const [scheduled, setScheduled] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [editError, setEditError] = useState('');
   const [message, setMessage] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [editingId, setEditingId] = useState('');
   const [editStart, setEditStart] = useState('');
-  const [editSpeed, setEditSpeed] = useState('40');
+  const [editTravelMode, setEditTravelMode] = useState('Walk');
   const [busyId, setBusyId] = useState('');
 
   useEffect(() => {
@@ -90,32 +92,33 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
     .sort((a, b) => String(a.arrivalTime).localeCompare(String(b.arrivalTime))), [day, plannedVisits]);
 
   function beginEdit(entry) {
+    setEditError('');
     setEditingId(entry.id);
     setEditStart(String(entry.startTime).slice(0, 16));
-    setEditSpeed('40'); // Travel speed is used for validation; it isn't stored on ScheduledActivity.
+    setEditTravelMode(entry.travelMode ?? 'Walk');
     setError('');
     setMessage('');
   }
 
   async function saveEdit(event) {
     event.preventDefault();
-    const speedKmh = Number(editSpeed);
-    if (!editStart || editSpeed.trim() === '' || !Number.isFinite(speedKmh) || speedKmh <= 0) {
-      setError('Enter a date/time and a positive travel speed.');
+    if (!editStart) {
+      setEditError('Enter a date and time.');
       return;
     }
     if ((firstDay && dayFrom(editStart) < firstDay) || (lastDay && dayFrom(editStart) > lastDay)) {
-      setError('Choose a date within the trip.');
+      setEditError('Choose a date within the trip.');
       return;
     }
     setBusyId(editingId);
+    setEditError('');
     setError('');
     setMessage('');
     try {
       const res = await fetch(`${API_BASE}/trips/${tripId}/scheduled-activities/${editingId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ startTime: editStart, speedKmh })
+        body: JSON.stringify({ startTime: editStart, travelMode: editTravelMode })
       });
       if (!res.ok) await apiError(res);
       const updated = await res.json();
@@ -125,7 +128,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
       if (updatedDay && updatedDay !== day) setDay(updatedDay);
       else setRefresh(value => value + 1);
     } catch (err) {
-      setError(err.message === 'Failed to fetch' ? 'Cannot reach the backend. Is it running?' : err.message);
+      setEditError(err.message === 'Failed to fetch' ? 'Cannot reach the backend. Is it running?' : err.message);
     } finally {
       setBusyId('');
     }
@@ -192,17 +195,24 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
                     </button>
                   </div>
                   {editingId === entry.id && (
-                    <form className="form-grid cp-edit-form" onSubmit={saveEdit}>
+                    <form className="form-grid cp-edit-form" onChange={() => setEditError('')} onSubmit={saveEdit}>
                       <label>New date and time
                         <input type="datetime-local" value={editStart} required
                                min={firstDay ? `${firstDay}T00:00` : undefined}
                                max={lastDay ? `${lastDay}T23:59` : undefined}
                                disabled={Boolean(busyId)} onChange={event => setEditStart(event.target.value)} />
                       </label>
-                      <label>Travel speed (km/h)
-                        <input type="number" min="1" step="any" value={editSpeed} required
-                               disabled={Boolean(busyId)} onChange={event => setEditSpeed(event.target.value)} />
+                      <label>Travel mode to this activity
+                        <select value={editTravelMode} disabled={Boolean(busyId)}
+                                onChange={event => setEditTravelMode(event.target.value)}>
+                          <option value="Walk">Walking</option>
+                          <option value="Drive">Driving</option>
+                          <option value="Transit">Public transport</option>
+                        </select>
                       </label>
+                      {editError && <div className="error-banner" role="alert">{editError}</div>}
+                      <TravelTimePreview tripId={tripId} activityId={entry.activity?.id} startTime={editStart}
+                        travelMode={editTravelMode} scheduledActivityId={entry.id} />
                       <div className="cp-edit-buttons">
                         <button type="submit" className="btn-primary" disabled={Boolean(busyId)}>
                           {busyId === entry.id ? 'Saving...' : 'Save Changes'}
