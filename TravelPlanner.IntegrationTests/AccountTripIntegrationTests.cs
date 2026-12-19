@@ -7,13 +7,16 @@ using TravelPlanner.Responses;
 
 namespace TravelPlanner.IntegrationTests;
 
+[Collection("Api")]
 public class AccountTripIntegrationTests
 {
+    private readonly ApiFactory _factory;
+
+    public AccountTripIntegrationTests(ApiFactory factory) => _factory = factory;
     [Fact]
     public async Task Mine_WhenLoggedInUserCreatesTrip_ReturnsThatTripAsOrganizer()
     {
-        using var client = new HttpClient();
-        client.BaseAddress = new Uri("https://localhost:7257");
+        using var client = _factory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
 
         using var registerResponse = await client.PostAsJsonAsync(
@@ -56,8 +59,7 @@ public class AccountTripIntegrationTests
     [Fact]
     public async Task Mine_WithoutToken_ReturnsUnauthorized()
     {
-        using var client = new HttpClient();
-        client.BaseAddress = new Uri("https://localhost:7257");
+        using var client = _factory.CreateClient();
 
         using var response = await client.GetAsync(
             "/api/Trip/mine",

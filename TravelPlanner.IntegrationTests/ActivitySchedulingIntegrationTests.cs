@@ -8,16 +8,18 @@ using TravelPlanner.Responses;
 
 namespace TravelPlanner.IntegrationTests;
 
+[Collection("Api")]
 public class ActivitySchedulingIntegrationTests
 {
+    private readonly ApiFactory _factory;
+
+    public ActivitySchedulingIntegrationTests(ApiFactory factory) => _factory = factory;
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ScheduledActivity_CanBeCreatedUpdatedAndDeleted(bool submitCompetingRequest)
     {
-        using var client = new HttpClient();
-        client.BaseAddress = new Uri("https://localhost:7257");
-
+        using var client = _factory.CreateClient();
         var cancellationToken = TestContext.Current.CancellationToken;
         var token = await RegisterTestUserAsync(client, cancellationToken);
 
