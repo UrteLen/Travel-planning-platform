@@ -54,4 +54,24 @@ public class ChecklistItemTests
         item.MarkNotDone();
         Assert.False(item.IsDone);
     }
+
+    [Fact]
+    public void Constructor_WhenTextIsExactlyTheLimit_IsAccepted()
+    {
+        var text = new string('a', ChecklistItem.MaxTextLength);
+
+        var item = new ChecklistItem(Guid.NewGuid(), text);
+
+        Assert.Equal(text, item.Text);
+    }
+
+    [Fact]
+    public void Constructor_WhenTextFitsTheLimitOnlyAfterTrimming_IsAccepted()
+    {
+        var text = " " + new string('a', ChecklistItem.MaxTextLength) + " ";
+
+        var item = new ChecklistItem(Guid.NewGuid(), text);
+
+        Assert.Equal(ChecklistItem.MaxTextLength, item.Text.Length);
+    }
 }
