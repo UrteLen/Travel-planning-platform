@@ -81,7 +81,8 @@ public class GoogleRoutesClientTests
             new GeoLocation(54.6872, 25.2797),
             new GeoLocation(54.7, 25.3),
             ScheduleTravelMode.Drive,
-            new DateTime(2026, 12, 17)));
+            new DateTime(2026, 12, 17),
+            cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private static void AssertCoordinates(JsonElement waypoint, GeoLocation expected)

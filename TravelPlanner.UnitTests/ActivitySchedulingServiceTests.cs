@@ -336,7 +336,8 @@ public class ActivitySchedulingServiceTests
         var existing = new ScheduledActivity(departureActivity, trip.StartDate.AddHours(10));
         trip.ScheduledActivities.Add(existing);
         var estimator = Substitute.For<ITravelTimeEstimator>();
-        estimator.EstimateAsync(departureActivity.Location, destinationActivity.Location, ScheduleTravelMode.Drive, existing.EndTime)
+        estimator.EstimateAsync(departureActivity.Location, destinationActivity.Location, ScheduleTravelMode.Drive,
+                existing.EndTime, cancellationToken: Arg.Any<CancellationToken>())
             .Returns(TimeSpan.FromMinutes(25));
         var service = new ActivitySchedulingService(estimator);
 
