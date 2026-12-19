@@ -67,6 +67,8 @@ docker compose up -d db
 docker compose exec db createdb -U travel travelplanner_integration
 ```
 
+Start the test API with `GoogleRoutes__ApiKey=""` so scheduling tests run without calling Google.
+
 Apply the migrations and start the API on port `7257`. The example uses zsh. Enter the `POSTGRES_PASSWORD` value from `.env` when prompted.
 
 ```zsh
@@ -74,6 +76,7 @@ Apply the migrations and start the API on port `7257`. The example uses zsh. Ent
   read -rs 'db_password?PostgreSQL password: '
   printf '\n'
   export ASPNETCORE_ENVIRONMENT=Development
+  export GoogleRoutes__ApiKey=""
   export ConnectionStrings__Default="Host=localhost;Port=5432;Database=travelplanner_integration;Username=travel;Password=$db_password"
   dotnet ef database update --project TravelPlanner &&
     dotnet run --project TravelPlanner/TravelPlanner.csproj --no-launch-profile \
@@ -131,3 +134,18 @@ dotnet user-secrets set "GooglePlaces:ApiKey" "YOUR_KEY" --project TravelPlanner
 ```
 
 Restart the API afterwards. On a deployed backend use the environment variable `GooglePlaces__ApiKey`.
+
+### Google Routes API key
+
+Activity scheduling uses Google Routes API to check travel time between activities.
+Without a key, requests that need a route between different locations return HTTP 503.
+
+Enable Routes API in Google Cloud and save the key as a user secret, and never commit it:
+
+```sh
+dotnet user-secrets set "GoogleRoutes:ApiKey" "YOUR_KEY" --project TravelPlanner
+```
+
+Restart the API afterwards. On a deployed backend use the environment variable `GoogleRoutes__ApiKey`.
+
+The travel mode saved on a calendar entry describes how you get to that activity.

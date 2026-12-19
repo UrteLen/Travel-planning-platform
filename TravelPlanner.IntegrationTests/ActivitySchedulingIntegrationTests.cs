@@ -1,3 +1,4 @@
+using TravelPlanner.Enums;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -70,7 +71,7 @@ public class ActivitySchedulingIntegrationTests
         Assert.NotNull(activity);
 
         var startTime = tripDate.AddHours(10);
-        var scheduleRequest = new ScheduleActivityRequest(activity.Id, startTime, 40);
+        var scheduleRequest = new ScheduleActivityRequest(activity.Id, startTime, ScheduleTravelMode.Drive);
 
         var scheduleUrl = $"/api/trips/{tripId}/scheduled-activities";
         if (submitCompetingRequest)
@@ -107,7 +108,7 @@ public class ActivitySchedulingIntegrationTests
 
         var scheduledActivityId = scheduledActivity.GetProperty("id").GetGuid();
         var updatedStartTime = startTime.AddHours(1);
-        var updateRequest = new UpdateScheduledActivityRequest(updatedStartTime, 40);
+        var updateRequest = new UpdateScheduledActivityRequest(updatedStartTime, ScheduleTravelMode.Transit);
 
         using var updateResponse = await client.PutAsJsonAsync(
             $"/api/trips/{tripId}/scheduled-activities/{scheduledActivityId}",
@@ -127,6 +128,8 @@ public class ActivitySchedulingIntegrationTests
         var updatedActivity = Assert.Single(updatedSchedule);
         Assert.Equal(scheduledActivityId, updatedActivity.GetProperty("id").GetGuid());
         Assert.Equal(updatedStartTime, updatedActivity.GetProperty("startTime").GetDateTime());
+
+        Assert.Equal("Transit", updatedActivity.GetProperty("travelMode").GetString());
 
         if (!submitCompetingRequest)
         {

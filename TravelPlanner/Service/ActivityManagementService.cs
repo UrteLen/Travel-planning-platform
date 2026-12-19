@@ -267,15 +267,14 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         Guid tripId,
         Guid activityId,
         DateTime startTime,
-        double speedKmh)
+        ScheduleTravelMode travelMode)
     {
         if (activityId == Guid.Empty
             || startTime == default
-            || !double.IsFinite(speedKmh)
-            || speedKmh <= 0)
+            || !Enum.IsDefined(travelMode))
         {
             throw new ArgumentException(
-                "Valid ActivityId, StartTime and positive SpeedKmh are required.");
+                "Valid ActivityId, StartTime and a supported travel mode are required.");
         }
 
         var snapshot = await ReadTripScheduleAsync(tripId);
@@ -287,7 +286,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
             snapshot,
             activity,
             DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified),
-            speedKmh);
+            travelMode);
 
         await using var transaction = await _db.Database.BeginTransactionAsync();
         var trip = await FindTripForUpdateAsync(tripId)
@@ -333,7 +332,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         Guid tripId,
         Guid scheduledActivityId,
         DateTime startTime,
-        double speedKmh)
+        ScheduleTravelMode travelMode)
     {
         var snapshot = await ReadTripScheduleAsync(tripId);
         var scheduleState = CaptureSchedule(snapshot);
@@ -341,7 +340,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
             snapshot,
             scheduledActivityId,
             DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified),
-            speedKmh);
+            travelMode);
 
         await using var transaction = await _db.Database.BeginTransactionAsync();
         var trip = await FindTripForUpdateAsync(tripId)
@@ -351,6 +350,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
 
         EnsureScheduleUnchanged(scheduleState, trip);
         scheduledActivity.StartTime = candidate.StartTime;
+        scheduledActivity.TravelMode = candidate.TravelMode;
 
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();

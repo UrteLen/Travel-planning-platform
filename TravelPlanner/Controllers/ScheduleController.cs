@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TravelPlanner.Exceptions;
 using TravelPlanner.Filters;
 using TravelPlanner.Requests;
 using TravelPlanner.Service;
@@ -30,7 +31,7 @@ public class ScheduleController : ControllerBase
                 tripId,
                 request.ActivityId,
                 request.StartTime,
-                request.SpeedKmh);
+                request.TravelMode);
 
             return Ok(scheduledActivity);
         }
@@ -46,10 +47,14 @@ public class ScheduleController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
+        catch (TravelTimeUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, ex.Message);
+        }
         catch (OverflowException)
         {
             return BadRequest(
-                "Travel time is too large. Check the travel speed.");
+                "Travel time is too large. Check the activity locations.");
         }
     }
 
@@ -104,7 +109,7 @@ public class ScheduleController : ControllerBase
                 tripId,
                 scheduledActivityId,
                 request.StartTime,
-                request.SpeedKmh);
+                request.TravelMode);
 
             return Ok(scheduledActivity);
         }
@@ -120,10 +125,14 @@ public class ScheduleController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
+        catch (TravelTimeUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, ex.Message);
+        }
         catch (OverflowException)
         {
             return BadRequest(
-                "Travel time is too large. Check the travel speed.");
+                "Travel time is too large. Check the activity locations.");
         }
     }
 }

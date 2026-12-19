@@ -43,7 +43,21 @@ builder.Services.AddScoped<ITripActivityService>(services =>
     services.GetRequiredService<ActivityManagementService>());
 builder.Services.AddScoped<IActivityScheduleService>(services =>
     services.GetRequiredService<ActivityManagementService>());
-builder.Services.AddScoped<ITravelTimeEstimator, StraightLineTravelTimeEstimator>();
+var googleRoutesApiKey = builder.Configuration["GoogleRoutes:ApiKey"];
+if (string.IsNullOrWhiteSpace(googleRoutesApiKey))
+{
+    builder.Services.AddScoped<ITravelTimeEstimator, UnavailableTravelTimeEstimator>();
+}
+else
+{
+    builder.Services.AddHttpClient(nameof(GoogleRoutesClient), client =>
+        client.Timeout = TimeSpan.FromSeconds(5))
+        .RedactLoggedHeaders(["X-Goog-Api-Key"]);
+    builder.Services.AddScoped<ITravelTimeEstimator>(services =>
+        new GoogleRoutesClient(
+            services.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(GoogleRoutesClient)),
+            googleRoutesApiKey));
+}
 builder.Services.AddScoped<ActivitySchedulingService>();
 builder.Services.AddScoped<ActivityVotingService>();
 builder.Services.AddScoped<IBudgetService, BudgetService>();

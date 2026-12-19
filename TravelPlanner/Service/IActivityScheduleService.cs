@@ -1,3 +1,4 @@
+using TravelPlanner.Enums;
 using TravelPlanner.Models;
 
 namespace TravelPlanner.Service;
@@ -12,7 +13,7 @@ public interface IActivityScheduleService
         Guid tripId,
         Guid activityId,
         DateTime startTime,
-        double speedKmh);
+        ScheduleTravelMode travelMode);
 
     Task RemoveScheduledActivityAsync(
         Guid tripId,
@@ -22,5 +23,5 @@ public interface IActivityScheduleService
         Guid tripId,
         Guid scheduledActivityId,
         DateTime startTime,
-        double speedKmh);
+        ScheduleTravelMode travelMode);
 }
