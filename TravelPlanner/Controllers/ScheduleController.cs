@@ -1,4 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TravelPlanner.Exceptions;
+using TravelPlanner.Filters;
 using TravelPlanner.Requests;
 using TravelPlanner.Service;
 
@@ -15,6 +18,8 @@ public class ScheduleController : ControllerBase
         _activityManagementService = activityManagementService;
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpPost]
     public async Task<IActionResult> ScheduleActivityAsync(
         Guid tripId,
@@ -26,7 +31,7 @@ public class ScheduleController : ControllerBase
                 tripId,
                 request.ActivityId,
                 request.StartTime,
-                request.SpeedKmh);
+                request.TravelMode);
 
             return Ok(scheduledActivity);
         }
@@ -42,13 +47,56 @@ public class ScheduleController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
+        catch (TravelTimeUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, ex.Message);
+        }
         catch (OverflowException)
         {
             return BadRequest(
-                "Travel time is too large. Check the travel speed.");
+                "Travel time is too large. Check the activity locations.");
         }
     }
 
+    [Authorize]
+    [HttpPost("travel-time-preview")]
+    public async Task<IActionResult> PreviewTravelTimeAsync(Guid tripId, [FromBody] TravelTimePreviewRequest request)
+    {
+        if (!Guid.TryParse(User.FindFirst("sub")?.Value, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            return Ok(await _activityManagementService.PreviewTravelTimeAsync(
+                tripId, userId, request.ActivityId, request.StartTime, request.TravelMode, request.ScheduledActivityId,
+                HttpContext.RequestAborted));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (OverflowException)
+        {
+            return BadRequest("Activity duration or date is too large.");
+        }
+        catch (TravelTimeUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, ex.Message);
+        }
+    }
+
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet]
     public async Task<IActionResult> GetDailyScheduleAsync(
         Guid tripId,
@@ -64,6 +112,8 @@ public class ScheduleController : ControllerBase
         return Ok(scheduledActivities);
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpDelete("{scheduledActivityId}")]
     public async Task<IActionResult> RemoveScheduledActivityAsync(
         Guid tripId,
@@ -82,6 +132,8 @@ public class ScheduleController : ControllerBase
         }
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpPut("{scheduledActivityId}")]
     public async Task<IActionResult> UpdateScheduledActivityAsync(
         Guid tripId,
@@ -94,7 +146,7 @@ public class ScheduleController : ControllerBase
                 tripId,
                 scheduledActivityId,
                 request.StartTime,
-                request.SpeedKmh);
+                request.TravelMode);
 
             return Ok(scheduledActivity);
         }
@@ -110,10 +162,14 @@ public class ScheduleController : ControllerBase
         {
             return BadRequest(ex.Message);
         }
+        catch (TravelTimeUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, ex.Message);
+        }
         catch (OverflowException)
         {
             return BadRequest(
-                "Travel time is too large. Check the travel speed.");
+                "Travel time is too large. Check the activity locations.");
         }
     }
 }

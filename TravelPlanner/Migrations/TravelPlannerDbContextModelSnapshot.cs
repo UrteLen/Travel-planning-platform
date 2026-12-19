@@ -190,6 +190,9 @@ namespace TravelPlanner.Migrations
                     b.Property<DateTime>("StartTime")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<int>("TravelMode")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
 

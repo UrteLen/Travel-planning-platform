@@ -1,10 +1,17 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
+using System.Net;
 using System.Text.Json.Serialization;
+using System.Text.Json;
+using TravelPlanner.Data;
+using TravelPlanner.Enums;
+using TravelPlanner.Models;
 using TravelPlanner.Requests;
 using TravelPlanner.Responses;
+using TravelPlanner.Service;
 
 namespace TravelPlanner.IntegrationTests;
 
@@ -14,6 +21,7 @@ public class ActivitySchedulingIntegrationTests
     private readonly ApiFactory _factory;
 
     public ActivitySchedulingIntegrationTests(ApiFactory factory) => _factory = factory;
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -71,7 +79,7 @@ public class ActivitySchedulingIntegrationTests
         Assert.NotNull(activity);
 
         var startTime = tripDate.AddHours(10);
-        var scheduleRequest = new ScheduleActivityRequest(activity.Id, startTime, 40);
+        var scheduleRequest = new ScheduleActivityRequest(activity.Id, startTime, ScheduleTravelMode.Drive);
 
         var scheduleUrl = $"/api/trips/{tripId}/scheduled-activities";
         if (submitCompetingRequest)
@@ -108,7 +116,7 @@ public class ActivitySchedulingIntegrationTests
 
         var scheduledActivityId = scheduledActivity.GetProperty("id").GetGuid();
         var updatedStartTime = startTime.AddHours(1);
-        var updateRequest = new UpdateScheduledActivityRequest(updatedStartTime, 40);
+        var updateRequest = new UpdateScheduledActivityRequest(updatedStartTime, ScheduleTravelMode.Transit);
 
         using var updateResponse = await client.PutAsJsonAsync(
             $"/api/trips/{tripId}/scheduled-activities/{scheduledActivityId}",
@@ -129,6 +137,54 @@ public class ActivitySchedulingIntegrationTests
         Assert.Equal(scheduledActivityId, updatedActivity.GetProperty("id").GetGuid());
         Assert.Equal(updatedStartTime, updatedActivity.GetProperty("startTime").GetDateTime());
 
+        Assert.Equal("Transit", updatedActivity.GetProperty("travelMode").GetString());
+
+        if (!submitCompetingRequest)
+        {
+            using var outsider = _factory.CreateClient();
+            var entryUrl = $"{scheduleUrl}/{scheduledActivityId}";
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var expected = attempt == 0 ? HttpStatusCode.Unauthorized : HttpStatusCode.NotFound;
+                if (attempt == 1)
+                {
+                    outsider.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                        "Bearer", await RegisterTestUserAsync(outsider, cancellationToken));
+                }
+
+                using var read = await outsider.GetAsync(scheduleUrl, cancellationToken);
+                using var create = await outsider.PostAsJsonAsync(scheduleUrl, scheduleRequest, cancellationToken);
+                using var update = await outsider.PutAsJsonAsync(entryUrl, updateRequest, cancellationToken);
+                using var delete = await outsider.DeleteAsync(entryUrl, cancellationToken);
+                using var preview = await outsider.PostAsJsonAsync(
+                    $"{scheduleUrl}/travel-time-preview", scheduleRequest, cancellationToken);
+
+                Assert.Equal(expected, read.StatusCode);
+                Assert.Equal(expected, create.StatusCode);
+                Assert.Equal(expected, update.StatusCode);
+                Assert.Equal(expected, delete.StatusCode);
+                Assert.Equal(expected, preview.StatusCode);
+            }
+
+            var secondRequest = activityRequest with { Name = "Park", Latitude = 54.71 };
+            using var secondResponse = await client.PostAsJsonAsync(
+                $"/api/trips/{tripId}/activities", secondRequest, cancellationToken);
+            secondResponse.EnsureSuccessStatusCode();
+            var park = await secondResponse.Content.ReadFromJsonAsync<ActivityResponse>(jsonOptions, cancellationToken);
+            Assert.NotNull(park);
+
+            var previewRequest = new TravelTimePreviewRequest(
+                park.Id, updatedStartTime.AddMinutes(30), ScheduleTravelMode.Drive, null);
+            using var overlap = await client.PostAsJsonAsync(
+                $"{scheduleUrl}/travel-time-preview", previewRequest, cancellationToken);
+            Assert.Equal(HttpStatusCode.Conflict, overlap.StatusCode);
+
+            using var unavailable = await client.PostAsJsonAsync(
+                $"{scheduleUrl}/travel-time-preview",
+                previewRequest with { StartTime = updatedStartTime.AddHours(2) }, cancellationToken);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
+        }
+
         using var deleteResponse = await client.DeleteAsync(
             $"/api/trips/{tripId}/scheduled-activities/{scheduledActivityId}",
             cancellationToken);
@@ -143,6 +199,54 @@ public class ActivitySchedulingIntegrationTests
             .ReadFromJsonAsync<JsonElement[]>(cancellationToken);
         Assert.NotNull(scheduleAfterDelete);
         Assert.Empty(scheduleAfterDelete);
+    }
+
+    [Fact]
+    public async Task ScheduleActivityAsync_WhenNextTravelModeChangesDuringEstimation_RejectsStaleSchedule()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var writer = _factory.Services.CreateScope();
+        var db = writer.ServiceProvider.GetRequiredService<TravelPlannerDbContext>();
+        var day = DateTime.UtcNow.Date.AddDays(1);
+        var museum = new TripActivity("Museum", Category.Activities, new GeoLocation(54.68, 25.28), TimeSpan.FromHours(1));
+        var park = new TripActivity("Park", Category.Activities, new GeoLocation(54.71, 25.28), TimeSpan.FromHours(1));
+        var start = DateTime.SpecifyKind(day.AddHours(10), DateTimeKind.Unspecified);
+        var next = new ScheduledActivity(park, start.AddHours(2)) { TravelMode = ScheduleTravelMode.Drive };
+        var trip = new Trip
+        {
+            StartDate = day,
+            EndDate = day,
+            Activities = [museum, park],
+            ScheduledActivities = [next]
+        };
+        db.Trips.Add(trip);
+        await db.SaveChangesAsync(ct);
+
+        using var reader = _factory.Services.CreateScope();
+        var estimator = new ModeChangingEstimator(db, next);
+        var service = ActivatorUtilities.CreateInstance<ActivityManagementService>(
+            reader.ServiceProvider, new ActivitySchedulingService(estimator));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ScheduleActivityAsync(trip.Id, museum.Id, start, ScheduleTravelMode.Walk));
+
+        Assert.Contains("The schedule changed", error.Message);
+        var saved = await db.Trips.AsNoTracking().Include(t => t.ScheduledActivities)
+            .SingleAsync(t => t.Id == trip.Id, ct);
+        Assert.Equal(ScheduleTravelMode.Walk, Assert.Single(saved.ScheduledActivities).TravelMode);
+    }
+
+    private sealed class ModeChangingEstimator(TravelPlannerDbContext db, ScheduledActivity next) : ITravelTimeEstimator
+    {
+        public async Task<TimeSpan> EstimateAsync(GeoLocation origin, GeoLocation destination,
+            ScheduleTravelMode travelMode, DateTime departureTime, TimeZoneInfo? timeZone = null,
+            CancellationToken cancellationToken = default)
+        {
+            Assert.Equal(ScheduleTravelMode.Drive, travelMode);
+            next.TravelMode = ScheduleTravelMode.Walk;
+            await db.SaveChangesAsync(cancellationToken);
+            return TimeSpan.FromMinutes(10);
+        }
     }
 
     private static async Task<string> RegisterTestUserAsync(

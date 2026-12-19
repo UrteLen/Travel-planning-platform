@@ -17,27 +17,27 @@ public class ScheduleControllerTests
         var tripId = Guid.NewGuid();
         var activityId = Guid.NewGuid();
         var startTime = new DateTime(2026, 12, 1, 10, 0, 0);
-        const double speedKmh = 40;
-        var request = new ScheduleActivityRequest(activityId, startTime, speedKmh);
+        const ScheduleTravelMode travelMode = ScheduleTravelMode.Drive;
+        var request = new ScheduleActivityRequest(activityId, startTime, travelMode);
         var service = Substitute.For<IActivityScheduleService>();
-        service.ScheduleActivityAsync(tripId, activityId, startTime, speedKmh)
+        service.ScheduleActivityAsync(tripId, activityId, startTime, travelMode)
             .Returns(Task.FromException<ScheduledActivity>(new InvalidOperationException(message)));
         var controller = new ScheduleController(service);
 
         var result = await controller.ScheduleActivityAsync(tripId, request);
 
         Assert.Equal(message, Assert.IsType<ConflictObjectResult>(result).Value);
-        await service.Received(1).ScheduleActivityAsync(tripId, activityId, startTime, speedKmh);
+        await service.Received(1).ScheduleActivityAsync(tripId, activityId, startTime, travelMode);
     }
 
     [Fact]
     public async Task ScheduleActivityAsync_WhenActivityIsMissing_ReturnsNotFound()
     {
         var service = Substitute.For<IActivityScheduleService>();
-        service.ScheduleActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<double>())
+        service.ScheduleActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<ScheduleTravelMode>())
             .Returns(Task.FromException<ScheduledActivity>(new KeyNotFoundException()));
         var controller = new ScheduleController(service);
-        var request = new ScheduleActivityRequest(Guid.NewGuid(), new DateTime(2026, 12, 1), 40);
+        var request = new ScheduleActivityRequest(Guid.NewGuid(), new DateTime(2026, 12, 1), ScheduleTravelMode.Drive);
 
         var result = await controller.ScheduleActivityAsync(Guid.NewGuid(), request);
 
@@ -49,9 +49,9 @@ public class ScheduleControllerTests
     {
         var scheduled = CreateScheduledActivity();
         var service = Substitute.For<IActivityScheduleService>();
-        service.ScheduleActivityAsync(Arg.Any<Guid>(), scheduled.Activity.Id, scheduled.StartTime, 40)
+        service.ScheduleActivityAsync(Arg.Any<Guid>(), scheduled.Activity.Id, scheduled.StartTime, ScheduleTravelMode.Drive)
             .Returns(scheduled);
-        var request = new ScheduleActivityRequest(scheduled.Activity.Id, scheduled.StartTime, 40);
+        var request = new ScheduleActivityRequest(scheduled.Activity.Id, scheduled.StartTime, ScheduleTravelMode.Drive);
 
         var result = await new ScheduleController(service).ScheduleActivityAsync(Guid.NewGuid(), request);
 
@@ -59,17 +59,17 @@ public class ScheduleControllerTests
     }
 
     [Theory]
-    [InlineData(false, "Speed must be positive.")]
-    [InlineData(true, "Travel time is too large. Check the travel speed.")]
+    [InlineData(false, "Choose a supported travel mode.")]
+    [InlineData(true, "Travel time is too large. Check the activity locations.")]
     public async Task ScheduleActivityAsync_WhenTravelInputIsRejected_ReturnsBadRequest(
         bool overflow,
         string expectedMessage)
     {
         Exception failure = overflow ? new OverflowException() : new ArgumentException(expectedMessage);
         var service = Substitute.For<IActivityScheduleService>();
-        service.ScheduleActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<double>())
+        service.ScheduleActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<ScheduleTravelMode>())
             .Returns(Task.FromException<ScheduledActivity>(failure));
-        var request = new ScheduleActivityRequest(Guid.NewGuid(), new DateTime(2026, 12, 1), 0);
+        var request = new ScheduleActivityRequest(Guid.NewGuid(), new DateTime(2026, 12, 1), ScheduleTravelMode.Walk);
 
         var result = await new ScheduleController(service).ScheduleActivityAsync(Guid.NewGuid(), request);
 
@@ -138,15 +138,15 @@ public class ScheduleControllerTests
         var tripId = Guid.NewGuid();
         var scheduled = CreateScheduledActivity();
         var service = Substitute.For<IActivityScheduleService>();
-        service.UpdateScheduledActivityAsync(Arg.Any<Guid>(), scheduled.Id, scheduled.StartTime, 40)
+        service.UpdateScheduledActivityAsync(Arg.Any<Guid>(), scheduled.Id, scheduled.StartTime, ScheduleTravelMode.Drive)
             .Returns(scheduled);
-        var request = new UpdateScheduledActivityRequest(scheduled.StartTime, 40);
+        var request = new UpdateScheduledActivityRequest(scheduled.StartTime, ScheduleTravelMode.Drive);
 
         var result = await new ScheduleController(service)
             .UpdateScheduledActivityAsync(tripId, scheduled.Id, request);
 
         Assert.Same(scheduled, Assert.IsType<OkObjectResult>(result).Value);
-        await service.Received(1).UpdateScheduledActivityAsync(tripId, scheduled.Id, scheduled.StartTime, 40);
+        await service.Received(1).UpdateScheduledActivityAsync(tripId, scheduled.Id, scheduled.StartTime, ScheduleTravelMode.Drive);
     }
 
     [Theory]
@@ -160,9 +160,9 @@ public class ScheduleControllerTests
     {
         var failure = Assert.IsAssignableFrom<Exception>(Activator.CreateInstance(exceptionType));
         var service = Substitute.For<IActivityScheduleService>();
-        service.UpdateScheduledActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<double>())
+        service.UpdateScheduledActivityAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<ScheduleTravelMode>())
             .Returns(Task.FromException<ScheduledActivity>(failure));
-        var request = new UpdateScheduledActivityRequest(new DateTime(2026, 12, 1), 40);
+        var request = new UpdateScheduledActivityRequest(new DateTime(2026, 12, 1), ScheduleTravelMode.Drive);
 
         var result = await new ScheduleController(service)
             .UpdateScheduledActivityAsync(Guid.NewGuid(), Guid.NewGuid(), request);

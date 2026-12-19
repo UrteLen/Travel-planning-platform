@@ -17,6 +17,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Program.cs reads these while it builds, so environment variables are the safest way to supply them.
         Environment.SetEnvironmentVariable("ConnectionStrings__Default", _db.GetConnectionString());
         Environment.SetEnvironmentVariable("Jwt__Key", "integration-tests-signing-key-0123456789");
+        Environment.SetEnvironmentVariable("GoogleRoutes__ApiKey", string.Empty);
 
         using var scope = Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<TravelPlannerDbContext>().Database.MigrateAsync();
