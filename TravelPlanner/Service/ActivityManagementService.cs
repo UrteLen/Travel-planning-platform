@@ -267,15 +267,14 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         Guid tripId,
         Guid activityId,
         DateTime startTime,
-        double speedKmh)
+        ScheduleTravelMode travelMode)
     {
         if (activityId == Guid.Empty
             || startTime == default
-            || !double.IsFinite(speedKmh)
-            || speedKmh <= 0)
+            || !Enum.IsDefined(travelMode))
         {
             throw new ArgumentException(
-                "Valid ActivityId, StartTime and positive SpeedKmh are required.");
+                "Valid ActivityId, StartTime and a supported travel mode are required.");
         }
 
         var snapshot = await ReadTripScheduleAsync(tripId);
@@ -287,7 +286,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
             snapshot,
             activity,
             DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified),
-            speedKmh);
+            travelMode);
 
         await using var transaction = await _db.Database.BeginTransactionAsync();
         var trip = await FindTripForUpdateAsync(tripId)
@@ -308,6 +307,33 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         await transaction.CommitAsync();
 
         return candidate;
+    }
+
+    public async Task<TravelTimePreviewResponse> PreviewTravelTimeAsync(
+        Guid tripId,
+        Guid userId,
+        Guid activityId,
+        DateTime startTime,
+        ScheduleTravelMode travelMode,
+        Guid? scheduledActivityId,
+        CancellationToken cancellationToken = default)
+    {
+        if (activityId == Guid.Empty || startTime == default || !Enum.IsDefined(travelMode))
+        {
+            throw new ArgumentException("Valid activity, start time and travel mode are required.");
+        }
+
+        var trip = await ReadTripScheduleAsync(tripId, userId, cancellationToken);
+        var activity = trip.Activities.FindById(activityId)
+            ?? throw new KeyNotFoundException("Activity not found in the trip.");
+        if (scheduledActivityId.HasValue && !trip.ScheduledActivities.Any(entry =>
+                entry.Id == scheduledActivityId && entry.Activity.Id == activityId))
+        {
+            throw new KeyNotFoundException("Scheduled activity not found.");
+        }
+
+        return await _activitySchedulingService.PreviewTravelTimeAsync(
+            trip, activity, DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified), travelMode, scheduledActivityId, cancellationToken);
     }
 
     public async Task RemoveScheduledActivityAsync(
@@ -333,7 +359,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         Guid tripId,
         Guid scheduledActivityId,
         DateTime startTime,
-        double speedKmh)
+        ScheduleTravelMode travelMode)
     {
         var snapshot = await ReadTripScheduleAsync(tripId);
         var scheduleState = CaptureSchedule(snapshot);
@@ -341,7 +367,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
             snapshot,
             scheduledActivityId,
             DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified),
-            speedKmh);
+            travelMode);
 
         await using var transaction = await _db.Database.BeginTransactionAsync();
         var trip = await FindTripForUpdateAsync(tripId)
@@ -351,6 +377,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
 
         EnsureScheduleUnchanged(scheduleState, trip);
         scheduledActivity.StartTime = candidate.StartTime;
+        scheduledActivity.TravelMode = candidate.TravelMode;
 
         await _db.SaveChangesAsync();
         await transaction.CommitAsync();
@@ -358,7 +385,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         return scheduledActivity;
     }
 
-    private async Task<Trip> ReadTripScheduleAsync(Guid tripId)
+    private async Task<Trip> ReadTripScheduleAsync(Guid tripId, Guid? userId = null, CancellationToken cancellationToken = default)
     {
         return await _db.Trips
             .AsNoTracking()
@@ -366,7 +393,8 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
             .Include(trip => trip.ScheduledActivities)
                 .ThenInclude(entry => entry.Activity)
             .AsSingleQuery()
-            .FirstOrDefaultAsync(trip => trip.Id == tripId)
+            .FirstOrDefaultAsync(trip => trip.Id == tripId
+                && (!userId.HasValue || trip.Participants.Any(participant => participant.UserId == userId)), cancellationToken)
             ?? throw new KeyNotFoundException("Trip not found.");
     }
 
@@ -374,7 +402,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
     {
         var entries = trip.ScheduledActivities
             .OrderBy(entry => entry.Id)
-            .Select(entry => new ScheduleEntryState(entry.Id, entry.StartTime, GetActivityTiming(entry.Activity)))
+            .Select(entry => new ScheduleEntryState(entry.Id, entry.StartTime, entry.TravelMode, GetActivityTiming(entry.Activity)))
             .ToArray();
 
         return new ScheduleState(trip.StartDate, trip.EndDate, entries);
@@ -399,7 +427,7 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
 
     private sealed record ScheduleState(DateTime StartDate, DateTime EndDate, ScheduleEntryState[] Entries);
 
-    private sealed record ScheduleEntryState(Guid Id, DateTime StartTime, ActivityTiming Activity);
+    private sealed record ScheduleEntryState(Guid Id, DateTime StartTime, ScheduleTravelMode TravelMode, ActivityTiming Activity);
 
     private sealed record ActivityTiming(
         Guid Id,

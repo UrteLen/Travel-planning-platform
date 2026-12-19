@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './ActivitiesPanel.css';
 import PlaceAutocomplete from './PlaceAutocomplete';
 import HelpTip from './HelpTip';
+import TravelTimePreview from './TravelTimePreview';
 
 const API_BASE = import.meta.env.VITE_API_URL
   ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
@@ -96,6 +97,7 @@ export default function ActivitiesPanel({
   const [sort, setSort] = useState('priority');
   const [category, setCategory] = useState('All');
   const [error, setError] = useState('');
+  const [scheduleError, setScheduleError] = useState('');
   const [message, setMessage] = useState('');
   const [budget, setBudget] = useState('50');
   const [unlimitedBudget, setUnlimitedBudget] = useState(false);
@@ -105,7 +107,7 @@ export default function ActivitiesPanel({
   const [scheduleId, setScheduleId] = useState('');
   const [scheduleSource, setScheduleSource] = useState('list');
   const [scheduleTime, setScheduleTime] = useState(() => initialScheduleTime(tripStartDate, tripEndDate));
-  const [speed, setSpeed] = useState('40');
+  const [travelMode, setTravelMode] = useState('Walk');
   const [scheduling, setScheduling] = useState(false);
 
   const loadActivities = useCallback(async (signal) => {
@@ -251,20 +253,21 @@ export default function ActivitiesPanel({
 
   async function scheduleActivity(event, activityId) {
     event.preventDefault();
-    if (!scheduleTime || !Number.isFinite(Number(speed)) || Number(speed) <= 0) {
-      setError('Choose a date/time and a positive travel speed.'); return;
+    if (!scheduleTime) {
+      setScheduleError('Choose a date and time.'); return;
     }
+    setScheduleError('');
     setScheduling(true); setError(''); setMessage('');
     try {
       const scheduled = await api(`/trips/${tripId}/scheduled-activities`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ activityId, startTime: scheduleTime, speedKmh: Number(speed) })
+        body: JSON.stringify({ activityId, startTime: scheduleTime, travelMode })
       });
       setScheduledActivities(entries => [...entries, scheduled]);
       setMessage('Activity scheduled successfully.');
       setScheduleId('');
       onScheduleChange?.();
-    } catch (err) { setError(err.message); }
+    } catch (err) { setScheduleError(err.message); }
     finally { setScheduling(false); }
   }
 
@@ -295,17 +298,22 @@ export default function ActivitiesPanel({
   function renderScheduleForm(activityId) {
     const alreadyScheduled = schedulesFor(activityId).some(entry => entry.startTime.slice(0, 16) === scheduleTime);
     return (
-                  <form onSubmit={event => scheduleActivity(event, activityId)} className="form-grid ap-schedule-form">
+                  <form onChange={() => setScheduleError('')} onSubmit={event => scheduleActivity(event, activityId)} className="form-grid ap-schedule-form">
                     <label>Date and Time
-                      <input type="datetime-local" value={scheduleTime}
+                      <input type="datetime-local" value={scheduleTime} disabled={scheduling}
                              min={tripStartDate ? `${tripStartDate.slice(0, 10)}T00:00` : undefined}
                              max={tripEndDate ? `${tripEndDate.slice(0, 10)}T23:59` : undefined}
                              onChange={e => setScheduleTime(e.target.value)} required />
                     </label>
-                    <label>Travel Speed (km/h)
-                      <input type="number" min="1" step="1" value={speed}
-                             onChange={e => setSpeed(e.target.value)} required />
+                    <label>Travel mode to this activity
+                      <select value={travelMode} disabled={scheduling} onChange={event => setTravelMode(event.target.value)}>
+                        <option value="Walk">Walking</option>
+                        <option value="Drive">Driving</option>
+                        <option value="Transit">Public transport</option>
+                      </select>
                     </label>
+                    {scheduleError && <div className="error-banner" role="alert">{scheduleError}</div>}
+                    <TravelTimePreview tripId={tripId} activityId={activityId} startTime={scheduleTime} travelMode={travelMode} />
                     {alreadyScheduled && <p className="text-muted" role="status">This activity is already scheduled at this time. Choose another time or edit it in Calendar.</p>}
                     <button className="btn-primary" type="submit" disabled={scheduling || alreadyScheduled}>
                       {scheduling ? 'Scheduling...' : 'Add to Calendar'}
@@ -468,7 +476,8 @@ export default function ActivitiesPanel({
                   </div>
                 </div>
                 <button type="button" className="btn-secondary ap-schedule-toggle"
-                        onClick={() => { setScheduleSource('list'); setScheduleId(id => scheduleSource === 'list' && id === activity.id ? '' : activity.id); }}>
+                        disabled={scheduling}
+                        onClick={() => { setScheduleError(''); setScheduleSource('list'); setScheduleId(id => scheduleSource === 'list' && id === activity.id ? '' : activity.id); }}>
                   {scheduleSource === 'list' && scheduleId === activity.id ? 'Cancel' : schedulesFor(activity.id).length > 0 ? 'Schedule Again' : 'Schedule'}
                 </button>
                 {scheduleSource === 'list' && scheduleId === activity.id && (
@@ -539,7 +548,8 @@ export default function ActivitiesPanel({
                   <div><span>{activity.name}</span>{renderScheduleStatus(activity.id)}</div>
                   <span className="text-muted">{formatMoney(activity.estimatedCost)} · {formatDuration(activity.duration)}</span>
                   <button type="button" className="btn-secondary"
-                          onClick={() => { setScheduleSource('selection'); setScheduleId(id => scheduleSource === 'selection' && id === activity.id ? '' : activity.id); }}>
+                          disabled={scheduling}
+                          onClick={() => { setScheduleError(''); setScheduleSource('selection'); setScheduleId(id => scheduleSource === 'selection' && id === activity.id ? '' : activity.id); }}>
                     {scheduleSource === 'selection' && scheduleId === activity.id ? 'Cancel' : schedulesFor(activity.id).length > 0 ? 'Schedule Again' : 'Schedule'}
                   </button>
                   {scheduleSource === 'selection' && scheduleId === activity.id && renderScheduleForm(activity.id)}

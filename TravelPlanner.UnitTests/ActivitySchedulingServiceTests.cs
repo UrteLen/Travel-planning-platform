@@ -36,14 +36,14 @@ public class ActivitySchedulingServiceTests
             trip,
             firstActivity,
             new DateTime(2026, 12, 1, 10, 0, 0),
-            40);
+            ScheduleTravelMode.Drive);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.ScheduleActivityAsync(
                 trip,
                 overlappingActivity,
                 new DateTime(2026, 12, 1, 10, 30, 0),
-                40));
+                ScheduleTravelMode.Drive));
 
         Assert.Contains("time conflict", exception.Message);
 
@@ -80,13 +80,13 @@ public class ActivitySchedulingServiceTests
             trip,
             firstActivity,
             new DateTime(2026, 12, 1, 10, 0, 0),
-            40);
+            ScheduleTravelMode.Drive);
 
         var secondScheduledActivity = await service.ScheduleActivityAsync(
             trip,
             secondActivity,
             new DateTime(2026, 12, 1, 11, 0, 0),
-            40);
+            ScheduleTravelMode.Drive);
 
         Assert.Equal(2, trip.ScheduledActivities.Count);
         Assert.Contains(secondScheduledActivity, trip.ScheduledActivities);
@@ -121,14 +121,14 @@ public class ActivitySchedulingServiceTests
             trip,
             firstActivity,
             new DateTime(2026, 12, 1, 10, 0, 0),
-            40);
+            ScheduleTravelMode.Drive);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.ScheduleActivityAsync(
                 trip,
                 secondActivity,
                 new DateTime(2026, 12, 1, 11, 0, 0),
-                40));
+                ScheduleTravelMode.Drive));
 
         Assert.Contains("travel time conflict", exception.Message);
 
@@ -161,7 +161,7 @@ public class ActivitySchedulingServiceTests
                 trip,
                 activity,
                 new DateTime(2026, 12, 1, 16, 30, 0),
-                40));
+                ScheduleTravelMode.Drive));
 
         Assert.Contains("opening hours", exception.Message);
 
@@ -192,7 +192,7 @@ public class ActivitySchedulingServiceTests
             trip,
             activity,
             new DateTime(2026, 12, 1, 16, 0, 0),
-            40);
+            ScheduleTravelMode.Drive);
 
         var savedActivity = Assert.Single(trip.ScheduledActivities);
         Assert.Same(scheduledActivity, savedActivity);
@@ -228,18 +228,14 @@ public class ActivitySchedulingServiceTests
         Assert.Same(scheduledActivity, Assert.Single(secondDaySchedule));
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(double.NaN)]
-    [InlineData(double.PositiveInfinity)]
-    public async Task ScheduleActivity_WhenSpeedIsInvalid_DoesNotAddActivity(double speed)
+    [Fact]
+    public async Task ScheduleActivity_WhenTravelModeIsInvalid_DoesNotAddActivity()
     {
         var trip = CreateTrip();
         var service = new ActivitySchedulingService(new StraightLineTravelTimeEstimator());
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.ScheduleActivityAsync(
-            trip, CreateActivity(), trip.StartDate.AddHours(10), speed));
+            trip, CreateActivity(), trip.StartDate.AddHours(10), (ScheduleTravelMode)999));
 
         Assert.Empty(trip.ScheduledActivities);
     }
@@ -253,7 +249,7 @@ public class ActivitySchedulingServiceTests
         var service = new ActivitySchedulingService(new StraightLineTravelTimeEstimator());
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ScheduleActivityAsync(
-            trip, CreateActivity(), trip.StartDate.AddHours(startHour), 40));
+            trip, CreateActivity(), trip.StartDate.AddHours(startHour), ScheduleTravelMode.Drive));
 
         Assert.Empty(trip.ScheduledActivities);
     }
@@ -263,12 +259,12 @@ public class ActivitySchedulingServiceTests
     {
         var trip = CreateTrip();
         var service = new ActivitySchedulingService(new StraightLineTravelTimeEstimator());
-        var first = await service.ScheduleActivityAsync(trip, CreateActivity(), trip.StartDate.AddHours(10), 40);
-        var second = await service.ScheduleActivityAsync(trip, CreateActivity(), trip.StartDate.AddHours(12), 40);
+        var first = await service.ScheduleActivityAsync(trip, CreateActivity(), trip.StartDate.AddHours(10), ScheduleTravelMode.Drive);
+        var second = await service.ScheduleActivityAsync(trip, CreateActivity(), trip.StartDate.AddHours(12), ScheduleTravelMode.Drive);
         var originalStart = second.StartTime;
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateScheduledActivityAsync(
-            trip, second.Id, first.StartTime.AddMinutes(30), 40));
+            trip, second.Id, first.StartTime.AddMinutes(30), ScheduleTravelMode.Drive));
 
         Assert.Equal(originalStart, second.StartTime);
         Assert.Equal(2, trip.ScheduledActivities.Count);
@@ -281,10 +277,10 @@ public class ActivitySchedulingServiceTests
     {
         var trip = CreateTrip();
         var service = new ActivitySchedulingService(new StraightLineTravelTimeEstimator());
-        var scheduled = await service.ScheduleActivityAsync(trip, CreateActivity(), trip.StartDate.AddHours(10), 40);
+        var scheduled = await service.ScheduleActivityAsync(trip, CreateActivity(), trip.StartDate.AddHours(10), ScheduleTravelMode.Drive);
         var newStart = trip.StartDate.AddHours(11);
 
-        var updated = await service.UpdateScheduledActivityAsync(trip, scheduled.Id, newStart, 40);
+        var updated = await service.UpdateScheduledActivityAsync(trip, scheduled.Id, newStart, ScheduleTravelMode.Drive);
 
         Assert.Same(scheduled, updated);
         Assert.Same(updated, Assert.Single(trip.ScheduledActivities));
@@ -297,13 +293,13 @@ public class ActivitySchedulingServiceTests
     {
         var trip = CreateTrip();
         var service = new ActivitySchedulingService(new StraightLineTravelTimeEstimator());
-        var scheduled = await service.ScheduleActivityAsync(trip, CreateActivity(), trip.StartDate.AddHours(10), 40);
+        var scheduled = await service.ScheduleActivityAsync(trip, CreateActivity(), trip.StartDate.AddHours(10), ScheduleTravelMode.Drive);
 
         Assert.True(service.RemoveScheduledActivity(trip, scheduled.Id));
         Assert.False(service.RemoveScheduledActivity(trip, scheduled.Id));
         Assert.Empty(trip.ScheduledActivities);
         await Assert.ThrowsAsync<KeyNotFoundException>(() => service.UpdateScheduledActivityAsync(
-            trip, scheduled.Id, trip.StartDate.AddHours(11), 40));
+            trip, scheduled.Id, trip.StartDate.AddHours(11), ScheduleTravelMode.Drive));
     }
 
     [Theory]
@@ -340,12 +336,12 @@ public class ActivitySchedulingServiceTests
         var existing = new ScheduledActivity(departureActivity, trip.StartDate.AddHours(10));
         trip.ScheduledActivities.Add(existing);
         var estimator = Substitute.For<ITravelTimeEstimator>();
-        estimator.EstimateAsync(departureActivity.Location, destinationActivity.Location, 40)
+        estimator.EstimateAsync(departureActivity.Location, destinationActivity.Location, ScheduleTravelMode.Drive, existing.EndTime)
             .Returns(TimeSpan.FromMinutes(25));
         var service = new ActivitySchedulingService(estimator);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.ScheduleActivityAsync(trip, destinationActivity, existing.EndTime.AddMinutes(15), 40));
+            service.ScheduleActivityAsync(trip, destinationActivity, existing.EndTime.AddMinutes(15), ScheduleTravelMode.Drive));
 
         Assert.Contains("travel time conflict", exception.Message);
         Assert.Same(existing, Assert.Single(trip.ScheduledActivities));

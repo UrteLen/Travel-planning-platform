@@ -1,5 +1,8 @@
+using GeoTimeZone;
+using TravelPlanner.Enums;
 using TravelPlanner.Extensions;
 using TravelPlanner.Models;
+using TravelPlanner.Responses;
 
 namespace TravelPlanner.Service;
 
@@ -84,18 +87,36 @@ public class ActivitySchedulingService
     private async Task ValidateScheduleAsync(
         Trip trip,
         ScheduledActivity scheduledActivity,
-        double speedKmh,
+        ScheduleTravelMode travelMode,
         ScheduledActivity? ignoredActivity = null)
     {
         var otherActivities = trip.ScheduledActivities
             .Where(activity => activity != ignoredActivity)
             .ToList();
 
-        if (speedKmh <= 0 || !double.IsFinite(speedKmh))
+        ValidateActivityTiming(trip, scheduledActivity, travelMode, otherActivities);
+
+        foreach (var (from, to) in GetTravelLegs(otherActivities, scheduledActivity))
+        {
+            var duration = await EstimateTravelAsync(trip, from, to);
+            if (HasTravelTimeConflict(from, to, duration))
+            {
+                throw new InvalidOperationException("Activity cannot be scheduled due to a travel time conflict with another activity.");
+            }
+        }
+    }
+
+    private void ValidateActivityTiming(
+        Trip trip,
+        ScheduledActivity scheduledActivity,
+        ScheduleTravelMode travelMode,
+        IEnumerable<ScheduledActivity> otherActivities)
+    {
+        if (!Enum.IsDefined(travelMode))
         {
             throw new ArgumentException(
-                "Speed must be a positive, finite number.",
-                nameof(speedKmh));
+                "Choose a supported travel mode.",
+                nameof(travelMode));
         }
 
         if (scheduledActivity.StartTime.Date < trip.StartDate.Date)
@@ -120,53 +141,85 @@ public class ActivitySchedulingService
                 throw new InvalidOperationException("Activity cannot be scheduled due to a time conflict with another activity.");
             }
         }
+    }
 
-        var previousActivity = otherActivities
-            .Where(activity => activity.StartTime < scheduledActivity.StartTime)
-            .OrderByDescending(activity => activity.StartTime)
-            .FirstOrDefault();
+    public async Task<TravelTimePreviewResponse> PreviewTravelTimeAsync(
+        Trip trip,
+        TripActivity activity,
+        DateTime startTime,
+        ScheduleTravelMode travelMode,
+        Guid? scheduledActivityId,
+        CancellationToken cancellationToken = default)
+    {
+        var candidate = new ScheduledActivity(activity, startTime) { TravelMode = travelMode };
+        var others = trip.ScheduledActivities.Where(entry => entry.Id != scheduledActivityId).ToList();
+        ValidateActivityTiming(trip, candidate, travelMode, others);
+        var legs = new List<TravelTimeLegResponse>();
 
-        var nextActivity = otherActivities
-            .Where(activity => activity.StartTime > scheduledActivity.StartTime)
-            .OrderBy(activity => activity.StartTime)
-            .FirstOrDefault();
-
-        if (previousActivity != null)
+        foreach (var (from, to) in GetTravelLegs(others, candidate))
         {
-            var travelTime = await _travelTimeEstimator.EstimateAsync(
-                previousActivity.Activity.Location,
-                scheduledActivity.Activity.Location,
-                speedKmh);
-
-            if (HasTravelTimeConflict(scheduledActivity, previousActivity, travelTime))
-            {
-                throw new InvalidOperationException("Activity cannot be scheduled due to a travel time conflict with another activity.");
-            }
+            var duration = await EstimateTravelAsync(trip, from, to, cancellationToken);
+            legs.Add(new TravelTimeLegResponse(from.Activity.Name, to.Activity.Name, duration.TotalMinutes));
         }
 
-        if (nextActivity != null)
-        {
-            var travelTime = await _travelTimeEstimator.EstimateAsync(
-                scheduledActivity.Activity.Location,
-                nextActivity.Activity.Location,
-                speedKmh);
+        return new TravelTimePreviewResponse(legs);
+    }
 
-            if (HasTravelTimeConflict(scheduledActivity, nextActivity, travelTime))
-            {
-                throw new InvalidOperationException("Activity cannot be scheduled due to a travel time conflict with another activity.");
-            }
+    private static IEnumerable<(ScheduledActivity From, ScheduledActivity To)> GetTravelLegs(
+        IEnumerable<ScheduledActivity> activities,
+        ScheduledActivity candidate)
+    {
+        var entries = activities.ToList();
+        var previous = entries.Where(entry => entry.StartTime < candidate.StartTime)
+            .MaxBy(entry => entry.StartTime);
+        var next = entries.Where(entry => entry.StartTime > candidate.StartTime)
+            .MinBy(entry => entry.StartTime);
+
+        if (previous is not null)
+        {
+            yield return (previous, candidate);
         }
+
+        if (next is not null)
+        {
+            yield return (candidate, next);
+        }
+    }
+
+    private Task<TimeSpan> EstimateTravelAsync(
+        Trip trip,
+        ScheduledActivity from,
+        ScheduledActivity to,
+        CancellationToken cancellationToken = default)
+    {
+        if (from.Activity.Location.Equals(to.Activity.Location))
+        {
+            return Task.FromResult(TimeSpan.Zero);
+        }
+
+        TimeZoneInfo? timeZone = null;
+        if (to.TravelMode == ScheduleTravelMode.Transit)
+        {
+            var origin = from.Activity.Location;
+            var latitude = trip.DestinationLatitude ?? origin.Latitude;
+            var longitude = trip.DestinationLongitude ?? origin.Longitude;
+            var zoneId = TimeZoneLookup.GetTimeZone(latitude, longitude).Result;
+            timeZone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        }
+
+        return _travelTimeEstimator.EstimateAsync(
+            from.Activity.Location, to.Activity.Location, to.TravelMode, from.EndTime, timeZone, cancellationToken);
     }
 
     public async Task<ScheduledActivity> ScheduleActivityAsync(
         Trip trip,
         TripActivity activity,
         DateTime startTime,
-        double speedKmh)
+        ScheduleTravelMode travelMode)
     {
-        var scheduledActivity = new ScheduledActivity(activity, startTime);
+        var scheduledActivity = new ScheduledActivity(activity, startTime) { TravelMode = travelMode };
 
-        await ValidateScheduleAsync(trip, scheduledActivity, speedKmh);
+        await ValidateScheduleAsync(trip, scheduledActivity, travelMode);
 
         trip.ScheduledActivities.Add(scheduledActivity);
 
@@ -189,7 +242,7 @@ public class ActivitySchedulingService
         Trip trip,
         Guid scheduledActivityId,
         DateTime newStartTime,
-        double speedKmh)
+        ScheduleTravelMode travelMode)
     {
         var scheduledActivity = trip.ScheduledActivities.FindById(scheduledActivityId);
 
@@ -198,9 +251,10 @@ public class ActivitySchedulingService
             throw new KeyNotFoundException("Scheduled activity not found.");
         }
 
-        var candidate = new ScheduledActivity(scheduledActivity.Activity, newStartTime);
-        await ValidateScheduleAsync(trip, candidate, speedKmh, scheduledActivity);
+        var candidate = new ScheduledActivity(scheduledActivity.Activity, newStartTime) { TravelMode = travelMode };
+        await ValidateScheduleAsync(trip, candidate, travelMode, scheduledActivity);
         scheduledActivity.StartTime = newStartTime;
+        scheduledActivity.TravelMode = travelMode;
 
         return scheduledActivity;
     }
