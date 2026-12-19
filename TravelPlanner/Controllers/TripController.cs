@@ -131,7 +131,8 @@ public class TripController : ControllerBase
                     activity.EstimatedCost,
                     activity.IsOptional,
                     activity.OpeningTime,
-                    activity.ClosingTime))
+                    activity.ClosingTime,
+                    activity.WeeklyHours?.Periods.ToArray()))
             .ToList();
 
         var expenses = trip.Budget.Expenses.Select(expense =>

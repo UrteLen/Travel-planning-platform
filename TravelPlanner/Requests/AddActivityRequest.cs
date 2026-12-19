@@ -1,3 +1,5 @@
+using TravelPlanner.Models;
+
 namespace TravelPlanner.Requests;
 
 public record AddActivityRequest(
@@ -9,4 +11,5 @@ public record AddActivityRequest(
     decimal EstimatedCost = 0m,
     bool Optional = true,
     TimeSpan? OpeningTime = null,
-    TimeSpan? ClosingTime = null);
+    TimeSpan? ClosingTime = null,
+    OpeningPeriod[]? WeeklyHours = null);

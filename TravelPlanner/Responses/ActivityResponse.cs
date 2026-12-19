@@ -1,4 +1,5 @@
 using TravelPlanner.Enums;
+using TravelPlanner.Models;
 
 namespace TravelPlanner.Responses;
 
@@ -11,4 +12,5 @@ public record ActivityResponse(
     decimal EstimatedCost,
     bool IsOptional,
     TimeSpan? OpeningTime,
-    TimeSpan? ClosingTime);
+    TimeSpan? ClosingTime,
+    OpeningPeriod[]? WeeklyHours = null);

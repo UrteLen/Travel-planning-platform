@@ -14,7 +14,8 @@ public interface ITripActivityService
         decimal estimatedCost = 0m,
         bool optional = true,
         TimeSpan? openingTime = null,
-        TimeSpan? closingTime = null);
+        TimeSpan? closingTime = null,
+        OpeningPeriod[]? weeklyHours = null);
 
     Task<List<TripActivity>?> GetPrioritizedActivitiesAsync(Guid tripId);
 

@@ -35,7 +35,8 @@ public class ActivityController : ControllerBase
                 request.EstimatedCost,
                 request.Optional,
                 request.OpeningTime,
-                request.ClosingTime);
+                request.ClosingTime,
+                request.WeeklyHours);
 
             if (activity is null)
             {
@@ -145,6 +146,7 @@ public class ActivityController : ControllerBase
             activity.EstimatedCost,
             activity.IsOptional,
             activity.OpeningTime,
-            activity.ClosingTime);
+            activity.ClosingTime,
+            activity.WeeklyHours?.Periods.ToArray());
     }
 }

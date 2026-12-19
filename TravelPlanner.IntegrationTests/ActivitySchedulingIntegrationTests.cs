@@ -249,6 +249,18 @@ public class ActivitySchedulingIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task AddActivity_RejectsOverlappingWeeklyHours()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
+        var request = new AddActivityRequest("Museum", "Activities", 54, 25, 1,
+            WeeklyHours: [new(1, 540, 720), new(1, 700, 1020)]);
+        using var response = await client.PostAsJsonAsync($"/api/trips/{trip.Id}/activities", request, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private static async Task<string> RegisterTestUserAsync(
         HttpClient client,
         CancellationToken cancellationToken)
