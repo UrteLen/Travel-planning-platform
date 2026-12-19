@@ -23,7 +23,7 @@ public class VersionNotFoundExceptionHandlerTests
 
         context.Response.Body.Position = 0;
         using var reader = new StreamReader(context.Response.Body);
-        var body = await reader.ReadToEndAsync();
+        var body = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
         Assert.Contains("Version not found", body);
         Assert.Contains(tripId.ToString(), body);
         Assert.Contains("5", body);

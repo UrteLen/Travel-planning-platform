@@ -22,7 +22,7 @@ public class TripVersionServiceTests
         string changedBy)
     {
         await service.SaveVersionAsync(tripId, budget, new List<PlannedVisit>(), new List<TripActivity>(), changedBy);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class TripVersionServiceTests
         await SaveVersionAsync(db, service, tripId, budget, "alice");
 
         var restored = await service.RestoreAsync(tripId, 1, "bob");
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, restored.VersionNumber);
         Assert.Equal(1, restored.RestoredFromVersion);

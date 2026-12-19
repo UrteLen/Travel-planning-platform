@@ -8,6 +8,8 @@ namespace TravelPlanner.UnitTests;
 
 public class TravelTimePreviewTests
 {
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
     [Fact]
     public async Task PreviewTravelTimeAsync_WhenActivitiesHaveDifferentModes_UsesTheModeOfEachDestination()
     {
@@ -51,7 +53,7 @@ public class TravelTimePreviewTests
         var service = new ActivitySchedulingService(new UnavailableTravelTimeEstimator());
 
         await Assert.ThrowsAsync<TravelTimeUnavailableException>(() =>
-            service.PreviewTravelTimeAsync(trip, second, day.AddHours(11), ScheduleTravelMode.Drive, null));
+            service.PreviewTravelTimeAsync(trip, second, day.AddHours(11), ScheduleTravelMode.Drive, null, Token));
     }
 
     [Theory]
@@ -78,14 +80,15 @@ public class TravelTimePreviewTests
         var estimator = Substitute.For<ITravelTimeEstimator>();
         var service = new ActivitySchedulingService(estimator);
 
-        await service.PreviewTravelTimeAsync(trip, second, day.AddHours(11), ScheduleTravelMode.Transit, null);
+        await service.PreviewTravelTimeAsync(trip, second, day.AddHours(11), ScheduleTravelMode.Transit, null, Token);
 
         await estimator.Received(1).EstimateAsync(
             first.Location,
             second.Location,
             ScheduleTravelMode.Transit,
             entry.EndTime,
-            Arg.Is<TimeZoneInfo?>(zone => zone != null && zone.Id == expectedZone));
+            Arg.Is<TimeZoneInfo?>(zone => zone != null && zone.Id == expectedZone),
+            Token);
     }
 
     [Fact]
@@ -105,7 +108,7 @@ public class TravelTimePreviewTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.PreviewTravelTimeAsync(
-                trip, second, day.AddHours(9.5), ScheduleTravelMode.Drive, null));
+                trip, second, day.AddHours(9.5), ScheduleTravelMode.Drive, null, Token));
 
         Assert.Empty(estimator.ReceivedCalls());
     }
