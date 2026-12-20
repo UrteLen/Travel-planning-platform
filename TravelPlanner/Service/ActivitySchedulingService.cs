@@ -92,14 +92,13 @@ public class ActivitySchedulingService
     private async Task ValidateScheduleAsync(
         Trip trip,
         ScheduledActivity scheduledActivity,
-        ScheduleTravelMode travelMode,
         ScheduledActivity? ignoredActivity = null)
     {
         var otherActivities = trip.ScheduledActivities
             .Where(activity => activity != ignoredActivity)
             .ToList();
 
-        ValidateActivityTiming(trip, scheduledActivity, travelMode, otherActivities);
+        ValidateActivityTiming(trip, scheduledActivity, otherActivities);
 
         foreach (var (from, to) in GetTravelLegs(otherActivities, scheduledActivity))
         {
@@ -114,14 +113,13 @@ public class ActivitySchedulingService
     private void ValidateActivityTiming(
         Trip trip,
         ScheduledActivity scheduledActivity,
-        ScheduleTravelMode travelMode,
         IEnumerable<ScheduledActivity> otherActivities)
     {
-        if (!Enum.IsDefined(travelMode))
+        if (!Enum.IsDefined(scheduledActivity.TravelMode))
         {
             throw new ArgumentException(
                 "Choose a supported travel mode.",
-                nameof(travelMode));
+                nameof(scheduledActivity.TravelMode));
         }
 
         if (scheduledActivity.StartTime.Date < trip.StartDate.Date)
@@ -157,11 +155,15 @@ public class ActivitySchedulingService
         CancellationToken cancellationToken = default)
     {
         var candidate = new ScheduledActivity(activity, startTime) { TravelMode = travelMode };
-        var others = trip.ScheduledActivities.Where(entry => entry.Id != scheduledActivityId).ToList();
-        ValidateActivityTiming(trip, candidate, travelMode, others);
+        var otherActivities = trip.ScheduledActivities
+            .Where(scheduled => scheduled.Id != scheduledActivityId)
+            .ToList();
+
+        ValidateActivityTiming(trip, candidate, otherActivities);
+
         var legs = new List<TravelTimeLegResponse>();
 
-        foreach (var (from, to) in GetTravelLegs(others, candidate))
+        foreach (var (from, to) in GetTravelLegs(otherActivities, candidate))
         {
             var duration = await EstimateTravelAsync(trip, from, to, cancellationToken);
             legs.Add(new TravelTimeLegResponse(from.Activity.Name, to.Activity.Name, duration.TotalMinutes));
@@ -171,14 +173,16 @@ public class ActivitySchedulingService
     }
 
     private static IEnumerable<(ScheduledActivity From, ScheduledActivity To)> GetTravelLegs(
-        IEnumerable<ScheduledActivity> activities,
+        IReadOnlyCollection<ScheduledActivity> activities,
         ScheduledActivity candidate)
     {
-        var entries = activities.ToList();
-        var previous = entries.Where(entry => entry.StartTime < candidate.StartTime)
-            .MaxBy(entry => entry.StartTime);
-        var next = entries.Where(entry => entry.StartTime > candidate.StartTime)
-            .MinBy(entry => entry.StartTime);
+        var previous = activities
+            .Where(activity => activity.StartTime < candidate.StartTime)
+            .MaxBy(activity => activity.StartTime);
+
+        var next = activities
+            .Where(activity => activity.StartTime > candidate.StartTime)
+            .MinBy(activity => activity.StartTime);
 
         if (previous is not null)
         {
@@ -224,7 +228,7 @@ public class ActivitySchedulingService
     {
         var scheduledActivity = new ScheduledActivity(activity, startTime) { TravelMode = travelMode };
 
-        await ValidateScheduleAsync(trip, scheduledActivity, travelMode);
+        await ValidateScheduleAsync(trip, scheduledActivity);
 
         trip.ScheduledActivities.Add(scheduledActivity);
 
@@ -257,7 +261,7 @@ public class ActivitySchedulingService
         }
 
         var candidate = new ScheduledActivity(scheduledActivity.Activity, newStartTime) { TravelMode = travelMode };
-        await ValidateScheduleAsync(trip, candidate, travelMode, scheduledActivity);
+        await ValidateScheduleAsync(trip, candidate, scheduledActivity);
         scheduledActivity.StartTime = newStartTime;
         scheduledActivity.TravelMode = travelMode;
 

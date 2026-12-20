@@ -240,6 +240,21 @@ public class ActivitySchedulingServiceTests
         Assert.Empty(trip.ScheduledActivities);
     }
 
+    [Fact]
+    public async Task UpdateScheduledActivity_WhenTravelModeIsInvalid_KeepsOriginalTimeAndMode()
+    {
+        var trip = CreateTrip();
+        var service = new ActivitySchedulingService(new StraightLineTravelTimeEstimator());
+        var start = trip.StartDate.AddHours(10);
+        var entry = await service.ScheduleActivityAsync(trip, CreateActivity(), start, ScheduleTravelMode.Walk);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.UpdateScheduledActivityAsync(
+            trip, entry.Id, start.AddHours(1), (ScheduleTravelMode)999));
+
+        Assert.Equal(start, entry.StartTime);
+        Assert.Equal(ScheduleTravelMode.Walk, entry.TravelMode);
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(24)]
