@@ -1,3 +1,4 @@
+using TravelPlanner.Enums;
 using TravelPlanner.Extensions;
 using TravelPlanner.Models;
 
@@ -6,62 +7,57 @@ namespace TravelPlanner.Service;
 public class DayPlanningService
 {
     private readonly IVisitScheduler _scheduler;
+    private readonly ITravelTimeEstimator _travelTimeEstimator;
 
-    public DayPlanningService(IVisitScheduler scheduler)
+    public DayPlanningService(IVisitScheduler scheduler, ITravelTimeEstimator travelTimeEstimator)
     {
         _scheduler = scheduler;
+        _travelTimeEstimator = travelTimeEstimator;
     }
 
-    public List<PlannedVisit> DayPlan(List<Place> places, GeoLocation startLocation, DateTime startTime, double speedKmh)
+    public async Task<List<PlannedVisit>> DayPlanAsync(
+        IEnumerable<Place> places,
+        GeoLocation startLocation,
+        DateTime startTime,
+        ScheduleTravelMode travelMode,
+        TimeZoneInfo? timeZone,
+        CancellationToken cancellationToken)
     {
-        List<PlannedVisit> plan = new();
-        List<Place> remaining = new(places);
-        GeoLocation currentLocation = startLocation;
-        DateTime currentTime = startTime;
+        var plan = new List<PlannedVisit>();
+        cancellationToken.ThrowIfCancellationRequested();
+        var remaining = places.Where(_scheduler.CanFitVisit).ToList();
+        var currentLocation = startLocation;
+        var currentTime = startTime;
 
         while (remaining.Count > 0)
         {
-            Place? best = null;
-            DateTime bestStart = default;
-            DateTime bestEnd = default;
-            double shortest = double.MaxValue;
-
-            foreach (Place candidate in remaining)
+            PlannedVisit? next = null;
+            foreach (var place in remaining.OrderBy(place => currentLocation.DistanceTo(place.Location)))
             {
-                double distance = currentLocation.DistanceTo(candidate.Location);
-                DateTime arrival = currentTime + TravelTime(distance, speedKmh);
+                cancellationToken.ThrowIfCancellationRequested();
+                var travelTime = currentLocation.Equals(place.Location)
+                    ? TimeSpan.Zero
+                    : await _travelTimeEstimator.EstimateAsync(
+                        currentLocation, place.Location, travelMode, currentTime, timeZone, cancellationToken);
 
-                if (_scheduler.TrySchedule(arrival, candidate, out DateTime start, out DateTime end)
-                    && distance < shortest)
+                if (_scheduler.TrySchedule(currentTime + travelTime, place, out var start, out var end))
                 {
-                    shortest = distance;
-                    best = candidate;
-                    bestStart = start;
-                    bestEnd = end;
+                    next = new PlannedVisit(place, start, end);
+                    break;
                 }
             }
 
-            if (best == null)
+            if (next is null)
             {
                 break;
             }
 
-            plan.Add(new PlannedVisit(best, bestStart, bestEnd));
-            currentLocation = best.Location;
-            currentTime = bestEnd;
-            remaining.Remove(best);
+            plan.Add(next);
+            remaining.Remove(next.Place);
+            currentLocation = next.Place.Location;
+            currentTime = next.DepartureTime;
         }
 
         return plan;
-    }
-
-    private TimeSpan TravelTime(double distanceKm, double speedKmh)
-    {
-        if (speedKmh <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(speedKmh), "Speed must be positive.");
-        }
-
-        return TimeSpan.FromHours(distanceKm / speedKmh);
     }
 }

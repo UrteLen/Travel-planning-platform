@@ -276,7 +276,7 @@ public class ActivitySchedulingIntegrationTests
         }
 
         using var plan = await client.PostAsJsonAsync($"/api/Plan/{trip.Id}/generate",
-            new GeneratePlanRequest(54, 25, arrival, 30, "Organizer"), ct);
+            new GeneratePlanRequest(54, 25, arrival, ScheduleTravelMode.Walk, "Organizer"), ct);
         plan.EnsureSuccessStatusCode();
         var visits = await plan.Content.ReadFromJsonAsync<JsonElement[]>(ct);
         Assert.Equal(day.AddHours(13), Assert.Single(visits!).GetProperty("arrivalTime").GetDateTime());

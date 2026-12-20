@@ -4,6 +4,19 @@ namespace TravelPlanner.Service;
 
 public class VisitScheduler : IVisitScheduler
 {
+    public bool CanFitVisit(Place place)
+    {
+        // A recurring window has the most available time at its opening.
+        var sunday = new DateTime(2023, 1, 1);
+        if (place.WeeklyHours is { } hours)
+        {
+            return hours.Periods.Any(period => hours.CanVisit(
+                sunday.AddDays(period.Day).AddMinutes(period.StartMinute), place.VisitDuration));
+        }
+
+        return TrySchedule(sunday + place.OpeningTime, place, out _, out _);
+    }
+
     public bool TrySchedule(DateTime arrival, Place place, out DateTime start, out DateTime end)
     {
         if (place.WeeklyHours is { } hours)

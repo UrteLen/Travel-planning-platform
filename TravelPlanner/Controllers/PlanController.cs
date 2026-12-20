@@ -1,4 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TravelPlanner.Exceptions;
+using TravelPlanner.Extensions;
 using TravelPlanner.Requests;
 using TravelPlanner.Service;
 
@@ -19,30 +22,33 @@ public class PlanController : ControllerBase
         _versionService = versionService;
     }
 
+    [Authorize]
     [HttpPost("{tripId}/generate")]
     public async Task<IActionResult> GenerateAsync(
         Guid tripId,
-        [FromBody] GeneratePlanRequest request)
+        [FromBody] GeneratePlanRequest request,
+        CancellationToken cancellationToken)
     {
-        var (plan, validationError) = await _planService.GeneratePlanAsync(
-            tripId,
-            request.StartLatitude,
-            request.StartLongitude,
-            request.StartTime,
-            request.SpeedKmh,
-            request.ChangedBy);
-
-        if (validationError is not null)
+        if (!User.TryGetUserId(out var userId))
         {
-            return BadRequest(new { error = validationError });
+            return Unauthorized();
         }
 
-        if (plan is null)
+        try
         {
-            return NotFound(new { error = "Trip not found" });
+            var plan = await _planService.GeneratePlanAsync(tripId, userId, request, cancellationToken);
+            return plan is null
+                ? NotFound(new { error = "Trip not found" })
+                : Ok(PlanService.ToResponseList(plan));
         }
-
-        return Ok(PlanService.ToResponseList(plan));
+        catch (RouteInputsChangedException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (TravelTimeUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = ex.Message });
+        }
     }
 
     [HttpGet("{tripId}")]

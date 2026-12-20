@@ -1,4 +1,3 @@
-using GeoTimeZone;
 using TravelPlanner.Enums;
 using TravelPlanner.Extensions;
 using TravelPlanner.Models;
@@ -206,16 +205,7 @@ public class ActivitySchedulingService
             return Task.FromResult(TimeSpan.Zero);
         }
 
-        TimeZoneInfo? timeZone = null;
-        if (to.TravelMode == ScheduleTravelMode.Transit)
-        {
-            var origin = from.Activity.Location;
-            var latitude = trip.DestinationLatitude ?? origin.Latitude;
-            var longitude = trip.DestinationLongitude ?? origin.Longitude;
-            var zoneId = TimeZoneLookup.GetTimeZone(latitude, longitude).Result;
-            timeZone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
-        }
-
+        var timeZone = trip.GetTravelTimeZone(to.TravelMode, from.Activity.Location);
         return _travelTimeEstimator.EstimateAsync(
             from.Activity.Location, to.Activity.Location, to.TravelMode, from.EndTime, timeZone, cancellationToken);
     }
