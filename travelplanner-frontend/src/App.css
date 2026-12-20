@@ -290,8 +290,11 @@ input[type='checkbox'] { accent-color: var(--blue); }
 .data-table th { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
 
 .summary-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.summary-export { display: grid; justify-items: start; gap: 8px; }
+.summary-export { display: grid; justify-items: end; text-align: right; gap: 8px; margin-left: auto; }
+.summary-header + .stats-grid { margin-top: 20px; }
 .summary-section { margin-top: 28px; }
+.summary-section:has(> h3 + .text-muted:last-child) { margin-top: 16px; }
+.summary-section:has(> h3 + .text-muted:last-child) h3 { margin: 0 0 4px; }
 .budget-table { overflow-x: auto; }
 .budget-scroll-hint { display: none; }
 .summary-header + .alert-box { margin-top: 16px; }
