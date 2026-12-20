@@ -67,7 +67,7 @@ export default function ChecklistPanel({ apiBase, trip }) {
 
   return (
     <div>
-      <h2>My checklist</h2>
+      <h2>Packing list</h2>
       {error && <p className="panel-error">{error}</p>}
 
       <form onSubmit={addItem} className="form-grid">
