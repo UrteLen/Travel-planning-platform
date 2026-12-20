@@ -41,6 +41,10 @@ Requires Docker Desktop. Run these once, from the repository root:
    `dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=travelplanner;Username=travel;Password=YOUR_PASSWORD" --project TravelPlanner`
 
 The tables are created and updated automatically when the API starts, so you do not need to run any migration command, also after pulling new migrations.
+
+Stop the database with `docker compose down` (your data is kept).
+
+The tables are created and updated automatically when the API starts, so you do not need to run any migration command, also after pulling new migrations.
 Stop the database with `docker compose down` (your data is kept).
 
 After pulling changes that include new migrations, run step 5 again.
