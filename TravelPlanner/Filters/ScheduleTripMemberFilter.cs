@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
+using TravelPlanner.Extensions;
 using TravelPlanner.Data;
 
 namespace TravelPlanner.Filters;
@@ -9,7 +10,7 @@ public sealed class ScheduleTripMemberFilter(TravelPlannerDbContext db) : IAsync
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        if (!Guid.TryParse(context.HttpContext.User.FindFirst("sub")?.Value, out var userId))
+        if (!context.HttpContext.User.TryGetUserId(out var userId))
         {
             context.Result = new UnauthorizedResult();
             return;

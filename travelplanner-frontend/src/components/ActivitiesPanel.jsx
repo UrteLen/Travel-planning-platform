@@ -31,9 +31,9 @@ function formatMoney(value) {
 
 function durationInHours(value) {
   if (!value) return 0;
-  const [clock, daysText] = value.includes('.') ? [value.split('.').at(-1), value.split('.')[0]] : [value, '0'];
-  const [h = 0, m = 0, s = 0] = clock.split(':').map(Number);
-  return Number(daysText) * 24 + h + m / 60 + s / 3600;
+  const [hours, minutes, seconds] = value.split(':');
+  const [days, hour] = hours.includes('.') ? hours.split('.') : [0, hours];
+  return Number(days) * 24 + Number(hour) + Number(minutes) / 60 + Number(seconds ?? 0) / 3600;
 }
 
 function formatDuration(value) {
@@ -63,6 +63,20 @@ function hoursForPlace(place) {
     openingTime: '',
     closingTime: ''
   };
+}
+
+function savedLocation(activity) {
+  return {
+    location: '',
+    place: activity.location,
+    ...hoursForPlace(activity),
+    openingTime: activity.openingTime?.replace(/:00$/, '') ?? '',
+    closingTime: activity.closingTime?.replace(/:00$/, '') ?? ''
+  };
+}
+
+function toTimeSpan(time) {
+  return time.length === 5 ? `${time}:00` : time;
 }
 
 const initialForm = () => ({
@@ -96,12 +110,11 @@ export default function ActivitiesPanel({
   const latestLoadId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [busyVote, setBusyVote] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importFile, setImportFile] = useState(null);
   const importInput = useRef(null);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(null);
   const [sort, setSort] = useState('priority');
   const [category, setCategory] = useState('All');
   const [error, setError] = useState('');
@@ -164,6 +177,13 @@ export default function ActivitiesPanel({
   }, [activities, category, sort]);
 
   function handleLocationChange(location) {
+    if (!location && form.id) {
+      const original = activities.find(activity => activity.id === form.id);
+      if (original) {
+        setForm({ ...form, ...savedLocation(original) });
+        return;
+      }
+    }
     setForm(f => ({ ...f, location, place: null, ...hoursForPlace(null) }));
   }
 
@@ -175,7 +195,39 @@ export default function ActivitiesPanel({
     setForm(f => ({ ...f, ...hoursForPlace(f.place) }));
   }
 
-  async function addActivity(event) {
+  function editActivity(activity) {
+    setError('');
+    setMessage('');
+    setScheduleId('');
+    setForm({
+      id: activity.id,
+      name: activity.name,
+      category: activity.category,
+      durationHours: durationInHours(activity.duration),
+      estimatedCost: activity.estimatedCost,
+      optional: activity.isOptional,
+      ...savedLocation(activity)
+    });
+  }
+
+  async function deleteActivity(activity) {
+    if (!window.confirm(`Delete “${activity.name}” from this trip? This also deletes its votes and all its calendar entries. This cannot be undone.`)) return;
+
+    setSaving(true);
+    setError('');
+    setMessage('');
+    try {
+      await api(`/trips/${tripId}/activities/${activity.id}`, { method: 'DELETE' });
+      setSelection(null);
+      setScheduleId('');
+      setMessage('Activity deleted.');
+      onScheduleChange?.();
+      await loadActivities();
+    } catch (err) { setError(err.message); }
+    finally { setSaving(false); }
+  }
+
+  async function saveActivity(event) {
     event.preventDefault();
     setError(''); setMessage('');
     if (!form.place) {
@@ -185,30 +237,31 @@ export default function ActivitiesPanel({
     const cost = Number(form.estimatedCost);
     const duration = Number(form.durationHours);
     if (!form.name.trim() || !Number.isFinite(duration) || duration <= 0 || !Number.isFinite(cost) || cost < 0) {
-      setError('Check the name, duration and cost.'); return;
+      setError('Enter a name, a duration greater than zero and a non-negative cost.'); return;
     }
     if (form.dailyHours && Boolean(form.openingTime) !== Boolean(form.closingTime)) {
       setError('Add both opening and closing times, or leave both empty.'); return;
     }
-    setAdding(true);
+    setSaving(true);
     try {
-      await api(`/trips/${tripId}/activities`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const url = `/trips/${tripId}/activities`;
+      await api(form.id ? `${url}/${form.id}` : url, {
+        method: form.id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: form.name.trim(), category: form.category, durationHours: duration,
           estimatedCost: cost, latitude, longitude, optional: form.optional,
           weeklyHours: form.dailyHours ? null : form.weeklyHours,
-          openingTime: form.dailyHours && form.openingTime ? `${form.openingTime}:00` : null,
-          closingTime: form.dailyHours && form.closingTime ? `${form.closingTime}:00` : null
+          openingTime: form.dailyHours && form.openingTime ? toTimeSpan(form.openingTime) : null,
+          closingTime: form.dailyHours && form.closingTime ? toTimeSpan(form.closingTime) : null
         })
       });
-      setForm(initialForm());
-      setCreateOpen(false);
+      setForm(null);
       setSelection(null);
-      setMessage('Activity added to this trip.');
+      setMessage(form.id ? 'Activity updated.' : 'Activity added to this trip.');
+      if (form.id) onScheduleChange?.();
       await loadActivities();
     } catch (err) { setError(err.message); }
-    finally { setAdding(false); }
+    finally { setSaving(false); }
   }
 
   async function importActivities(event) {
@@ -350,12 +403,17 @@ export default function ActivitiesPanel({
         </p>
       )}
 
-      <button type="button" className="btn-primary ap-main-button" onClick={() => setCreateOpen(open => !open)}>
-        {createOpen ? 'Close Activity Form' : 'Add Activity'}
+      <button type="button" className="btn-primary ap-main-button" disabled={saving}
+              onClick={() => { setError(''); setMessage(''); setForm(form ? null : initialForm()); }}>
+        {form ? 'Close Activity Form' : 'Add Activity'}
       </button>
 
-      {createOpen && (
-        <form onSubmit={addActivity} className="form-grid ap-activity-form">
+      {form && (
+        <form onSubmit={saveActivity} className="form-grid ap-activity-form">
+          {form.id && <h3>Edit Activity</h3>}
+          {form.id && schedulesFor(form.id).length > 0 && (
+            <p className="text-muted">Remove this activity from the calendar before changing its location, duration or opening hours.</p>
+          )}
           <label className="form-field">Activity Name
           <input aria-label="Activity name" autoFocus value={form.name}
                  onChange={e => setForm(f => ({ ...f, name: e.target.value }))} maxLength={120} required />
@@ -368,7 +426,7 @@ export default function ActivitiesPanel({
           </label>
           <div className="related-fields">
           <label className="form-field">Duration (hours)
-          <input aria-label="Duration in hours" type="number" min="0.25" max="500" step="any"
+          <input aria-label="Duration in hours" type="number" min="0" step="any"
                  value={form.durationHours}
                  onChange={e => setForm(f => ({ ...f, durationHours: e.target.value }))} required />
           </label>
@@ -390,16 +448,18 @@ export default function ActivitiesPanel({
             apiBase={API_BASE}
             includeHours
             label="Location"
-            placeholder="Search for a place or address"
+            placeholder={form.id ? 'Keep saved location or search for a new one' : 'Search for a place or address'}
             value={form.location}
             onValueChange={handleLocationChange}
             onSelect={handlePlaceSelect}
-            required
+            required={!form.id}
           />
           {form.place && !form.editingHours && (
             <>
               {form.weeklyHours ? (
                 <WeeklyHours periods={form.weeklyHours} defaultOpen />
+              ) : form.openingTime ? (
+                <p>Open daily {form.openingTime}–{form.closingTime}</p>
               ) : (
                 <p className="text-muted">No opening hours available. Hours will be unrestricted unless you add them.</p>
               )}
@@ -426,11 +486,11 @@ export default function ActivitiesPanel({
             <p className="text-muted">Enter both times, or leave both empty if there are no opening-hour restrictions.</p>
             <div className="form-grid ap-advanced-fields">
               <label>Opening Time
-                <input type="time" value={form.openingTime}
+                <input type="time" step="any" value={form.openingTime}
                        onChange={e => setForm(f => ({ ...f, openingTime: e.target.value }))} />
               </label>
               <label>Closing Time
-                <input type="time" value={form.closingTime}
+                <input type="time" step="any" value={form.closingTime}
                        onChange={e => setForm(f => ({ ...f, closingTime: e.target.value }))} />
               </label>
             </div>
@@ -439,10 +499,10 @@ export default function ActivitiesPanel({
               Set hours by day
             </button>
           </details>}
-          <button type="submit" className="btn-primary" disabled={adding || !tripId || !form.place}>
-            {adding ? 'Adding...' : 'Save Activity'}
+          <button type="submit" className="btn-primary" disabled={saving || !tripId || !form.place}>
+            {saving ? 'Saving...' : form.id ? 'Save Changes' : 'Save Activity'}
           </button>
-          <button type="button" className="btn-secondary" onClick={() => setCreateOpen(false)}>Cancel</button>
+          <button type="button" className="btn-secondary" disabled={saving} onClick={() => { setForm(null); setError(''); }}>Cancel</button>
         </form>
       )}
 
@@ -521,8 +581,12 @@ export default function ActivitiesPanel({
                             onClick={() => castVote(activity.id, 'Downvote')}>👎 {down}</button>
                   </div>
                 </div>
+                <button type="button" className="btn-secondary" disabled={saving || scheduling || !!form}
+                        onClick={() => editActivity(activity)}>Edit</button>
+                <button type="button" className="btn-secondary" disabled={saving || scheduling || !!form}
+                        onClick={() => deleteActivity(activity)}>Delete</button>
                 <button type="button" className="btn-secondary ap-schedule-toggle"
-                        disabled={scheduling}
+                        disabled={scheduling || saving || !!form?.id}
                         onClick={() => { setScheduleError(''); setScheduleSource('list'); setScheduleId(id => scheduleSource === 'list' && id === activity.id ? '' : activity.id); }}>
                   {scheduleSource === 'list' && scheduleId === activity.id ? 'Cancel' : schedulesFor(activity.id).length > 0 ? 'Schedule Again' : 'Schedule'}
                 </button>

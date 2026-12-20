@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TravelPlanner.Data;
 using TravelPlanner.Enums;
 using TravelPlanner.Models;
+using TravelPlanner.Requests;
 using TravelPlanner.Responses;
 using TravelPlanner.Extensions;
 
@@ -44,25 +45,9 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         TimeSpan? closingTime = null,
         OpeningPeriod[]? weeklyHours = null)
     {
-        if (!EnumParser<Category>.TryParseDefined(category, out var parsedCategory))
-        {
-            throw new ArgumentException("Invalid category.");
-        }
-
-        if (!double.IsFinite(durationHours) || durationHours <= 0)
-        {
-            throw new ArgumentException(
-                "Activity duration must be a finite number greater than zero.");
-        }
-
-        if (weeklyHours is not null && (openingTime.HasValue || closingTime.HasValue))
-        {
-            throw new ArgumentException("Choose either weekly or daily opening hours.");
-        }
-
-        var hours = weeklyHours is null ? null : new WeeklyHours(weeklyHours);
+        var (parsedCategory, duration) = ParseActivityDetails(category, durationHours);
+        var hours = ParseWeeklyHours(openingTime, closingTime, weeklyHours);
         var location = new GeoLocation(latitude, longitude);
-        var duration = TimeSpan.FromHours(durationHours);
 
         await using var transaction =
             await _db.Database.BeginTransactionAsync();
@@ -90,6 +75,103 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         await transaction.CommitAsync();
 
         return activity;
+    }
+
+    private static WeeklyHours? ParseWeeklyHours(
+        TimeSpan? openingTime, TimeSpan? closingTime, OpeningPeriod[]? weeklyHours)
+    {
+        if (weeklyHours is not null && (openingTime.HasValue || closingTime.HasValue))
+        {
+            throw new ArgumentException("Choose either weekly or daily opening hours.");
+        }
+
+        return weeklyHours is null ? null : new WeeklyHours(weeklyHours);
+    }
+
+    private static (Category Category, TimeSpan Duration) ParseActivityDetails(string category, double durationHours)
+    {
+        if (!EnumParser<Category>.TryParseDefined(category, out var parsedCategory))
+        {
+            throw new ArgumentException("Invalid category.");
+        }
+
+        if (!double.IsFinite(durationHours) || durationHours <= 0)
+        {
+            throw new ArgumentException(
+                "Activity duration must be a finite number greater than zero.");
+        }
+
+        return (parsedCategory, TimeSpan.FromHours(durationHours));
+    }
+
+    private async Task<(Trip Trip, TripActivity Activity)?> FindMemberActivityForUpdateAsync(
+        Guid tripId, Guid activityId, Guid userId)
+    {
+        var trip = await FindTripForUpdateAsync(tripId);
+        if (trip is null || !trip.Participants.Any(p => p.UserId == userId))
+        {
+            return null;
+        }
+
+        var activity = trip.Activities.FindById(activityId);
+        return activity is null ? null : (trip, activity);
+    }
+
+    public async Task<TripActivity?> UpdateActivityAsync(
+        Guid tripId, Guid activityId, Guid userId, AddActivityRequest request)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        var target = await FindMemberActivityForUpdateAsync(tripId, activityId, userId);
+        if (target is null)
+        {
+            return null;
+        }
+
+        var (trip, activity) = target.Value;
+        var (category, duration) = ParseActivityDetails(request.Category, request.DurationHours);
+        var updated = new TripActivity(
+            request.Name, category, new GeoLocation(request.Latitude, request.Longitude),
+            duration, request.EstimatedCost, request.Optional, request.OpeningTime, request.ClosingTime)
+        {
+            Id = activity.Id,
+            WeeklyHours = ParseWeeklyHours(request.OpeningTime, request.ClosingTime, request.WeeklyHours)
+        };
+
+        if (trip.ScheduledActivities.Any(entry => entry.Activity.Id == activityId)
+            && GetActivityTiming(activity) != GetActivityTiming(updated))
+        {
+            throw new InvalidOperationException(
+                "Remove this activity from the calendar before changing its location, duration or opening hours.");
+        }
+
+        activity.Name = updated.Name;
+        activity.Category = updated.Category;
+        activity.Location = updated.Location;
+        activity.Duration = updated.Duration;
+        activity.EstimatedCost = updated.EstimatedCost;
+        activity.IsOptional = updated.IsOptional;
+        activity.OpeningTime = updated.OpeningTime;
+        activity.ClosingTime = updated.ClosingTime;
+        activity.WeeklyHours = updated.WeeklyHours;
+
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return activity;
+    }
+
+    public async Task<bool> DeleteActivityAsync(Guid tripId, Guid activityId, Guid userId)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        var target = await FindMemberActivityForUpdateAsync(tripId, activityId, userId);
+        if (target is null)
+        {
+            return false;
+        }
+
+        _db.Remove(target.Value.Activity);
+        await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return true;
     }
 
     public async Task<List<TripActivity>?> GetPrioritizedActivitiesAsync(Guid tripId)
