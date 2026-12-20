@@ -53,7 +53,6 @@ export default function App() {
   const [expenseForm, setExpenseForm] = useState({ amount: '', category: 'Food', participantId: '' });
 
   const [categoryLimits, setCategoryLimits] = useState({ Food: '', Transport: '', Activities: '', Accommodation: '' });
-  const [newParticipantName, setNewParticipantName] = useState('');
 
   const [planForm, setPlanForm] = useState({ startLocation: '', startPlace: null, startTime: '', speedKmh: '40', changedBy: 'Organizer' });
   const [planResult, setPlanResult] = useState([]);
@@ -402,40 +401,6 @@ export default function App() {
     }
   }
 
-  async function handleAddParticipant(e) {
-    e.preventDefault();
-    if (!currentTrip?.inviteCode) return;
-    const participantName = newParticipantName.trim();
-    if (!participantName) {
-      setErrorMessage('Please provide a valid participant name.');
-      return;
-    }
-
-    const session = sessionRef.current;
-    setLoading(true);
-    setErrorMessage('');
-
-    try {
-      const res = await fetch(`${API_BASE}/trip/join`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          inviteCode: currentTrip.inviteCode,
-          participantName
-        })
-      });
-      if (!res.ok) throw new Error(await readError(res));
-      const data = await res.json();
-      if (session !== sessionRef.current) return;
-      handleTripLoaded(data);
-      setNewParticipantName('');
-    } catch (err) {
-      if (session === sessionRef.current) setErrorMessage(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
 async function handleGeneratePlan(e) {
   e.preventDefault();
   if (!currentTrip?.id || !currentTrip?.inviteCode) return;
@@ -709,10 +674,11 @@ async function handleGeneratePlan(e) {
                 </li>
               ))}
             </ul>
-            <form onSubmit={handleAddParticipant} className="participant-form">
-              <label className="form-field">New participant name<input  value={newParticipantName} onChange={e => setNewParticipantName(e.target.value)} required /></label>
-              <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Adding...' : 'Add participant'}</button>
-            </form>
+            {participantsList.length <= 1 && (
+              <p className="empty-state" style={{ marginTop: '20px' }}>
+                Nobody else has joined this trip yet. Share the code {currentTrip.inviteCode} with your friends.
+              </p>
+            )}
           </div>
         )}
 
