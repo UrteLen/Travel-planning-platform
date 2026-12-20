@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TravelPlanner.Extensions;
 using TravelPlanner.Models;
 using TravelPlanner.Requests;
 using TravelPlanner.Responses;
@@ -53,6 +55,47 @@ public class ActivityController : ControllerBase
         {
             return BadRequest("Activity duration is too large.");
         }
+    }
+
+    [Authorize]
+    [HttpPut("{activityId:guid}")]
+    public async Task<IActionResult> UpdateAsync(Guid tripId, Guid activityId, [FromBody] AddActivityRequest request)
+    {
+        if (!User.TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var activity = await _activityManagementService.UpdateActivityAsync(tripId, activityId, userId, request);
+            return activity is null ? NotFound("Activity not found.") : Ok(ActivityResponse.FromActivity(activity));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (OverflowException)
+        {
+            return BadRequest("Activity duration is too large.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+    }
+
+    [Authorize]
+    [HttpDelete("{activityId:guid}")]
+    public async Task<IActionResult> DeleteAsync(Guid tripId, Guid activityId)
+    {
+        if (!User.TryGetUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var deleted = await _activityManagementService.DeleteActivityAsync(tripId, activityId, userId);
+        return deleted ? NoContent() : NotFound("Activity not found.");
     }
 
     [HttpPost("import")]
