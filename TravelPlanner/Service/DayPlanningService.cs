@@ -24,7 +24,8 @@ public class DayPlanningService
         CancellationToken cancellationToken)
     {
         var plan = new List<PlannedVisit>();
-        var remaining = places.ToList();
+        cancellationToken.ThrowIfCancellationRequested();
+        var remaining = places.Where(_scheduler.CanFitVisit).ToList();
         var currentLocation = startLocation;
         var currentTime = startTime;
 
