@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { API_BASE } from '../apiConfig';
 import './ActivitiesPanel.css';
 import WeeklyHours from './WeeklyHours';
 import PlaceAutocomplete from './PlaceAutocomplete';
 import HelpTip from './HelpTip';
+import TravelModeSelect from './TravelModeSelect';
 import TravelTimePreview from './TravelTimePreview';
-
-const API_BASE = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
-  : 'https://localhost:7157/api';
 
 const CATEGORIES = ['Activities', 'Food', 'Transport', 'Accommodation'];
 
@@ -328,13 +326,7 @@ export default function ActivitiesPanel({
                              max={tripEndDate ? `${tripEndDate.slice(0, 10)}T23:59` : undefined}
                              onChange={e => setScheduleTime(e.target.value)} required />
                     </label>
-                    <label>Travel mode to this activity
-                      <select value={travelMode} disabled={scheduling} onChange={event => setTravelMode(event.target.value)}>
-                        <option value="Walk">Walking</option>
-                        <option value="Drive">Driving</option>
-                        <option value="Transit">Public transport</option>
-                      </select>
-                    </label>
+                    <TravelModeSelect value={travelMode} onChange={setTravelMode} disabled={scheduling} />
                     {scheduleError && <div className="error-banner" role="alert">{scheduleError}</div>}
                     <TravelTimePreview tripId={tripId} activityId={activityId} startTime={scheduleTime} travelMode={travelMode} />
                     {alreadyScheduled && <p className="text-muted" role="status">This activity is already scheduled at this time. Choose another time or edit it in Calendar.</p>}

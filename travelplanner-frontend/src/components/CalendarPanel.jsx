@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { API_BASE } from '../apiConfig';
 import './CalendarPanel.css';
+import TravelModeSelect from './TravelModeSelect';
 import TravelTimePreview from './TravelTimePreview';
-
-const API_BASE = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
-  : 'https://localhost:7157/api';
 
 function dayFrom(value) { return value ? String(value).slice(0, 10) : ''; }
 function initialDay(focusDate, firstDay, lastDay) {
@@ -202,14 +200,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
                                max={lastDay ? `${lastDay}T23:59` : undefined}
                                disabled={Boolean(busyId)} onChange={event => setEditStart(event.target.value)} />
                       </label>
-                      <label>Travel mode to this activity
-                        <select value={editTravelMode} disabled={Boolean(busyId)}
-                                onChange={event => setEditTravelMode(event.target.value)}>
-                          <option value="Walk">Walking</option>
-                          <option value="Drive">Driving</option>
-                          <option value="Transit">Public transport</option>
-                        </select>
-                      </label>
+                      <TravelModeSelect value={editTravelMode} onChange={setEditTravelMode} disabled={Boolean(busyId)} />
                       {editError && <div className="error-banner" role="alert">{editError}</div>}
                       <TravelTimePreview tripId={tripId} activityId={entry.activity?.id} startTime={editStart}
                         travelMode={editTravelMode} scheduledActivityId={entry.id} />
