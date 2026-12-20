@@ -153,7 +153,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
   return (
     <section className="cp-shell" aria-label="Trip calendar">
       <h2>Trip Calendar</h2>
-      <p className="text-muted">Manual schedule and generated route are independent.</p>
+      <p className="text-muted cp-description">Changes to your schedule won’t affect the generated route.</p>
 
       <div className="cp-date-controls">
         <button type="button" className="btn-secondary" onClick={() => { setDay(moveDay(day, -1)); setEditingId(''); }}
@@ -187,7 +187,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
                             onClick={() => editingId === entry.id ? setEditingId('') : beginEdit(entry)}>
                       {editingId === entry.id ? 'Cancel' : 'Edit'}
                     </button>
-                    <button type="button" className="btn-secondary" disabled={Boolean(busyId)}
+                    <button type="button" className="btn-secondary btn-danger" disabled={Boolean(busyId)}
                             onClick={() => removeActivity(entry)}>
                       {busyId === entry.id ? 'Working...' : 'Remove'}
                     </button>

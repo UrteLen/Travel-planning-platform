@@ -390,6 +390,8 @@ export default function ActivitiesPanel({
     );
   }
 
+  const scheduledEdit = Boolean(form?.id && schedulesFor(form.id).length);
+
   return (
       <section className="ap-shell" aria-label="Activities and voting">
         {error && <div className="error-banner" role="alert">{error}</div>}
@@ -413,7 +415,7 @@ export default function ActivitiesPanel({
       {form && (
         <form onSubmit={saveActivity} className="form-grid ap-activity-form">
           <h3>{form.id ? 'Edit Activity' : 'Add Activity'}</h3>
-          {form.id && schedulesFor(form.id).length > 0 && (
+          {scheduledEdit && (
             <p className="text-muted">Remove this activity from the calendar before changing its location, duration or opening hours.</p>
           )}
           <div className="related-fields">
@@ -430,7 +432,7 @@ export default function ActivitiesPanel({
           </div>
           <div className="related-fields">
           <label className="form-field">Duration (hours)
-          <input aria-label="Duration in hours" type="number" min="0" step="any"
+          <input disabled={scheduledEdit} aria-label="Duration in hours" type="number" min="0" step="any"
                  value={form.durationHours}
                  onChange={e => setForm(f => ({ ...f, durationHours: e.target.value }))} required />
           </label>
@@ -448,7 +450,13 @@ export default function ActivitiesPanel({
           </label>
           <HelpTip label="About optional activities">This is a planning label. Marking an activity as required does not guarantee its inclusion in automatic selections or routes.</HelpTip>
           </div>
-          <PlaceAutocomplete
+          {form.id && form.place && !form.location && (
+            <a href={`https://www.google.com/maps/search/?api=1&query=${form.place.latitude}%2C${form.place.longitude}`}
+               target="_blank" rel="noopener noreferrer">
+              View saved location on Google Maps
+            </a>
+          )}
+          {!scheduledEdit && <PlaceAutocomplete
             apiBase={API_BASE}
             includeHours
             label="Location"
@@ -457,7 +465,7 @@ export default function ActivitiesPanel({
             onValueChange={handleLocationChange}
             onSelect={handlePlaceSelect}
             required={!form.id}
-          />
+          />}
           {form.place && !form.editingHours && (
             <>
               {form.weeklyHours ? (
@@ -465,9 +473,9 @@ export default function ActivitiesPanel({
               ) : form.openingTime ? (
                 <p>Open daily {form.openingTime}–{form.closingTime}</p>
               ) : (
-                <p className="text-muted">No opening hours available. Hours will be unrestricted unless you add them.</p>
+                <p className="text-muted">No opening hours set.</p>
               )}
-              <button type="button" className="btn-secondary"
+              <button type="button" className="btn-secondary" disabled={scheduledEdit}
                       onClick={() => setForm(f => ({ ...f, editingHours: true }))}>
                 Edit opening hours
               </button>
