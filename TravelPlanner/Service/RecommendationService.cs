@@ -32,7 +32,7 @@ public class RecommendationService : IRecommendationService
         return await _placesClient.AutocompletePlacesAsync(input, sessionToken, citiesOnly, cancellationToken);
     }
 
-    public async Task<PlaceLocationResponse> GetCityLocationAsync(
+    public async Task<PlaceLocationResponse> GetPlaceLocationAsync(
         string placeId,
         string? sessionToken,
         CancellationToken cancellationToken,
