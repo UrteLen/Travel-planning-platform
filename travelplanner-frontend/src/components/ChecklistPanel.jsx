@@ -67,12 +67,12 @@ export default function ChecklistPanel({ apiBase, trip }) {
 
   return (
     <div>
-      <h2>My checklist</h2>
+      <h2>Packing list</h2>
       {error && <p className="panel-error">{error}</p>}
 
       <form onSubmit={addItem} className="form-grid">
         <label className="form-field">Item
-          <input value={text} maxLength={100} onChange={e => setText(e.target.value)} required />
+          <input value={text} placeholder="e.g. Passport" maxLength={100} onChange={e => setText(e.target.value)} required />
         </label>
         <label className="form-field">Category
           <select value={category} onChange={e => setCategory(e.target.value)}>
@@ -82,16 +82,14 @@ export default function ChecklistPanel({ apiBase, trip }) {
         <button type="submit" className="btn-primary" disabled={busy}>Add</button>
       </form>
 
-      {checklist === null && !error && <p className="text-muted">Loading checklist...</p>}
+      {checklist === null && !error && <p className="text-muted">Loading packing list...</p>}
 
-      {checklist !== null && (
+      {checklist?.totalCount > 0 && (
         <>
-          <p>{checklist.doneCount} of {checklist.totalCount} ready ({checklist.percentDone}%)</p>
-          <progress value={checklist.doneCount} max={Math.max(checklist.totalCount, 1)} />
-
-          {checklist.totalCount === 0 && (
-            <p className="text-muted">Your checklist is empty. Add your first item above.</p>
-          )}
+          <label className="packing-progress">
+            {checklist.doneCount} of {checklist.totalCount} packed
+            <progress value={checklist.doneCount} max={checklist.totalCount} />
+          </label>
 
           {checklist.groups.map(group => (
             <div key={group.category}>
