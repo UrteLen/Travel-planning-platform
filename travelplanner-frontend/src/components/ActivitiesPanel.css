@@ -9,7 +9,7 @@ html {
 .ap-shell button:disabled { cursor: not-allowed; opacity: .6; }
 .ap-shell .error-banner { margin-bottom: 14px; }
 .ap-shell > .text-muted { margin: 12px 0; }
-.ap-shell .ap-main-button { margin-right: 28px; }
+.ap-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 .ap-shell .ap-activity-form { margin: 0 0 26px; padding: 0 0 22px; border-bottom: 1px solid var(--line); }
 .ap-shell .ap-activity-form input:not([type='checkbox']),
 .ap-shell .ap-activity-form select,
@@ -44,7 +44,7 @@ html {
 .ap-shell .ap-selection-results > .text-muted { text-align: center; }
 .ap-shell .ap-selection-results .list-item { flex-wrap: wrap; gap: 8px; }
 @media (max-width: 520px) {
-  .ap-shell .ap-main-button { margin-right: 0; }
+  .ap-toolbar .ap-import-section { flex-basis: 100%; }
   .ap-shell .ap-filter-row .ap-filter-field, .ap-shell .ap-activity-row .ap-actions { flex-basis: 100%; }
   .ap-actions button { flex: 1 0 auto; }
   .ap-shell .ap-schedule-toggle { width: 100%; min-width: 0; }
@@ -81,7 +81,7 @@ html {
   .ap-shell .ap-import-controls button { width: 100%; }
 }
 
-@media (min-width: 521px) { .ap-shell .ap-import-section:not([open]) { display: inline-block; } }
+.ap-toolbar .ap-import-section[open] { flex-basis: 100%; min-width: 0; }
 .ap-shell .ap-import-section > summary { cursor: pointer; font-weight: 600; padding: 12px 0; }
 .ap-shell .ap-import-section .ap-import-form { margin-bottom: 0; }
 
