@@ -69,6 +69,7 @@ public class DayPlanningServiceTests
         var plan = await service.DayPlanAsync(places, Origin, Start, ScheduleTravelMode.Walk, null, Token);
 
         Assert.Equal(new[] { "Near", "Mid", "Far" }, plan.Select(v => v.Place.Name));
+        Assert.Equal(3, _estimator.ReceivedCalls().Count());
     }
 
     [Fact]
@@ -94,6 +95,7 @@ public class DayPlanningServiceTests
 
         var visit = Assert.Single(plan);
         Assert.Equal("Open", visit.Place.Name);
+        Assert.Equal(3, _estimator.ReceivedCalls().Count());
     }
 
     [Fact]

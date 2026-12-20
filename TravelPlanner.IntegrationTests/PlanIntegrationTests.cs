@@ -67,6 +67,8 @@ public class PlanIntegrationTests
             $"/api/Plan/{trip.Id}/generate", Request() with { TravelMode = (ScheduleTravelMode)mode }, ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.NotEmpty(problem.GetProperty("errors").GetProperty(nameof(GeneratePlanRequest.TravelMode)).EnumerateArray());
     }
 
     [Fact]
@@ -80,6 +82,8 @@ public class PlanIntegrationTests
             $"/api/Plan/{trip.Id}/generate", Request(latitude: 95), ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.NotEmpty(problem.GetProperty("errors").GetProperty(nameof(GeneratePlanRequest.StartLatitude)).EnumerateArray());
     }
 
     [Fact]
@@ -93,6 +97,8 @@ public class PlanIntegrationTests
             new { request.StartLatitude, request.StartLongitude, request.StartTime, request.ChangedBy }, ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Contains("travelMode", problem.GetProperty("errors").GetProperty("$")[0].GetString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -128,17 +134,6 @@ public class PlanIntegrationTests
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Empty((await member.GetFromJsonAsync<JsonElement[]>($"/api/Plan/{trip.Id}", ct))!);
-    }
-
-    private sealed class ActivityAddingEstimator(HttpClient member, Guid tripId) : ITravelTimeEstimator
-    {
-        public async Task<TimeSpan> EstimateAsync(GeoLocation origin, GeoLocation destination,
-            ScheduleTravelMode travelMode, DateTime departureTime, TimeZoneInfo? timeZone = null,
-            CancellationToken cancellationToken = default)
-        {
-            await member.AddActivityAsync(tripId, "Park", 54.69, 25.28, cancellationToken);
-            return TimeSpan.FromMinutes(10);
-        }
     }
 
     [Fact]
@@ -265,5 +260,16 @@ public class PlanIntegrationTests
         Assert.Equal(target, restored.GetProperty("restoredFromVersion").GetInt32());
         Assert.True(restored.GetProperty("versionNumber").GetInt32() > target);
         Assert.Equal("Urte", restored.GetProperty("changedBy").GetString());
+    }
+
+    private sealed class ActivityAddingEstimator(HttpClient member, Guid tripId) : ITravelTimeEstimator
+    {
+        public async Task<TimeSpan> EstimateAsync(GeoLocation origin, GeoLocation destination,
+            ScheduleTravelMode travelMode, DateTime departureTime, TimeZoneInfo? timeZone = null,
+            CancellationToken cancellationToken = default)
+        {
+            await member.AddActivityAsync(tripId, "Park", 54.69, 25.28, cancellationToken);
+            return TimeSpan.FromMinutes(10);
+        }
     }
 }
