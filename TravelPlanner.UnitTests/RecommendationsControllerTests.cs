@@ -94,25 +94,25 @@ public class RecommendationsControllerTests
     }
 
     [Fact]
-    public async Task GetCityAsync_WhenFound_ReturnsTheLocation()
+    public async Task GetPlaceAsync_WhenFound_ReturnsTheLocation()
     {
         var location = new PlaceLocationResponse("p1", "Vilnius", 54.6872, 25.2797);
         var service = new RecommendationServiceStub { Location = location };
         var controller = new RecommendationsController(service);
 
-        var result = await controller.GetCityAsync("p1", null, Token);
+        var result = await controller.GetPlaceAsync("p1", null, Token);
 
         Assert.Same(location, Assert.IsType<OkObjectResult>(result).Value);
         Assert.Equal("p1", service.LastPlaceId);
     }
 
     [Fact]
-    public async Task GetCityAsync_WhenServiceRejectsThePlaceId_ReturnsBadRequestWithTheMessage()
+    public async Task GetPlaceAsync_WhenServiceRejectsThePlaceId_ReturnsBadRequestWithTheMessage()
     {
         var service = new RecommendationServiceStub { Failure = new ArgumentException("Place id is required.") };
         var controller = new RecommendationsController(service);
 
-        var result = await controller.GetCityAsync(" ", null, Token);
+        var result = await controller.GetPlaceAsync(" ", null, Token);
 
         Assert.Contains("Place id is required.", Assert.IsType<BadRequestObjectResult>(result).Value!.ToString());
     }
@@ -143,7 +143,7 @@ public class RecommendationsControllerTests
             return Task.FromResult(Suggestions);
         }
 
-        public Task<PlaceLocationResponse> GetCityLocationAsync(
+        public Task<PlaceLocationResponse> GetPlaceLocationAsync(
             string placeId,
             string? sessionToken,
             CancellationToken cancellationToken,

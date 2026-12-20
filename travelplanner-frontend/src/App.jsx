@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { API_BASE } from './apiConfig';
 import './App.css';
 import ActivitiesPanel from './components/ActivitiesPanel';
 import CalendarPanel from './components/CalendarPanel';
@@ -15,9 +16,7 @@ import AuthPanel from './components/AuthPanel';
 import TripMenu from './components/TripMenu';
 import CategoryBars from './components/CategoryBars';
 import { getAuth, saveAuth, clearAuth, installAuthFetch } from './auth';
-const API_BASE = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
-  : 'https://localhost:7157/api';
+
 installAuthFetch(API_BASE);
 
 const TAB_ITEMS = [
@@ -352,7 +351,6 @@ export default function App() {
 
     setExpenseForm(prev => ({ ...prev, amount: '' }));
     await fetchTripDetails(currentTrip.id, currentTrip.inviteCode);
-
 
     if (limitMissing) {
       setErrorMessage(`Warning: the expense was saved, but ${expenseForm.category} has no limit set, so it will not show in the budget status. Set a limit on the Categories tab.`);

@@ -1,8 +1,5 @@
 import { useEffect, useState } from 'react';
-
-const API_BASE = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
-  : 'https://localhost:7157/api';
+import { API_BASE } from '../apiConfig';
 
 export default function TravelTimePreview({ tripId, activityId, startTime, travelMode, scheduledActivityId }) {
   const [result, setResult] = useState(null);

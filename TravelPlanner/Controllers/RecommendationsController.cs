@@ -69,7 +69,7 @@ public class RecommendationsController : ControllerBase
 
     [HttpGet("places/{placeId}")]
     [HttpGet("cities/{placeId}")]
-    public async Task<IActionResult> GetCityAsync(
+    public async Task<IActionResult> GetPlaceAsync(
         string placeId,
         [FromQuery] string? sessionToken,
         CancellationToken cancellationToken,
@@ -77,7 +77,7 @@ public class RecommendationsController : ControllerBase
     {
         try
         {
-            var location = await _recommendationService.GetCityLocationAsync(placeId, sessionToken, cancellationToken, includeHours);
+            var location = await _recommendationService.GetPlaceLocationAsync(placeId, sessionToken, cancellationToken, includeHours);
 
             return Ok(location);
         }

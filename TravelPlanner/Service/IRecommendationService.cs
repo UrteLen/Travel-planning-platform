@@ -11,7 +11,7 @@ public interface IRecommendationService
         bool citiesOnly,
         CancellationToken cancellationToken);
 
-    Task<PlaceLocationResponse> GetCityLocationAsync(
+    Task<PlaceLocationResponse> GetPlaceLocationAsync(
         string placeId,
         string? sessionToken,
         CancellationToken cancellationToken,

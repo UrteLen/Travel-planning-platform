@@ -90,10 +90,10 @@ public class RecommendationServiceTests
     }
 
     [Fact]
-    public async Task GetCityLocationAsync_WhenPlaceIdIsEmpty_ThrowsArgumentException()
+    public async Task GetPlaceLocationAsync_WhenPlaceIdIsEmpty_ThrowsArgumentException()
     {
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            _service.GetCityLocationAsync("  ", null, Token));
+            _service.GetPlaceLocationAsync("  ", null, Token));
     }
 
     [Fact]
