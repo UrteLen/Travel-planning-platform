@@ -122,7 +122,10 @@ Selecting an activity location also requests regular weekly opening hours (Place
 
 ### Google Routes API key
 
-Activity scheduling uses Google Routes API to check travel time between activities.
+Activity scheduling and the route generator use Google Routes API for travel times.
+Trip members choose one travel mode for the whole generated route (walking, driving or public transport).
+The generator checks places in order of straight-line distance from each stop and uses the estimated travel time to find the first visit that fits its opening hours.
+Generating a route does not change the calendar.
 Without a key, requests that need a route between different locations return HTTP 503.
 
 Enable Routes API in Google Cloud and save the key as a user secret, and never commit it:

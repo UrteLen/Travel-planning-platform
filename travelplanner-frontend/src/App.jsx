@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { API_BASE } from './apiConfig';
 import './App.css';
 import ActivitiesPanel from './components/ActivitiesPanel';
+import TravelModeSelect from './components/TravelModeSelect';
 import CalendarPanel from './components/CalendarPanel';
 import HistoryPanel from './components/HistoryPanel';
 import SummaryPanel from './components/SummaryPanel';
@@ -53,7 +54,7 @@ export default function App() {
 
   const [categoryLimits, setCategoryLimits] = useState({ Food: '', Transport: '', Activities: '', Accommodation: '' });
 
-  const [planForm, setPlanForm] = useState({ startLocation: '', startPlace: null, startTime: '', speedKmh: '40', changedBy: 'Organizer' });
+  const [planForm, setPlanForm] = useState({ startLocation: '', startPlace: null, startTime: '', travelMode: 'Walk', changedBy: 'Organizer' });
   const [planResult, setPlanResult] = useState([]);
 
   const sessionRef = useRef(0);
@@ -151,7 +152,7 @@ export default function App() {
 
     setActiveParticipantId(selected?.id || '');
     setCurrentTrip(tripData);
-    setPlanForm(prev => ({ ...prev, startLocation: '', startPlace: null, speedKmh: '40', startTime: `${tripData.startDate.slice(0, 10)}T09:00` }));
+    setPlanForm(prev => ({ ...prev, startLocation: '', startPlace: null, travelMode: 'Walk', startTime: `${tripData.startDate.slice(0, 10)}T09:00` }));
     setCalendarFocus('');
     setErrorMessage('');
 
@@ -403,14 +404,8 @@ async function handleGeneratePlan(e) {
   e.preventDefault();
   if (!currentTrip?.id || !currentTrip?.inviteCode) return;
 
-  const speed = parseFloat(planForm.speedKmh);
-
   if (!planForm.startPlace) {
     setErrorMessage('Select a starting location from the suggestions.');
-    return;
-  }
-  if (isNaN(speed) || speed <= 0) {
-    setErrorMessage('Speed must be greater than 0 km/h.');
     return;
   }
   if (!planForm.startTime) {
@@ -430,7 +425,7 @@ async function handleGeneratePlan(e) {
         startLatitude: planForm.startPlace.latitude,
         startLongitude: planForm.startPlace.longitude,
         startTime: planForm.startTime,
-        speedKmh: speed,
+        travelMode: planForm.travelMode,
         changedBy: Object.values(currentTrip.participants || {}).find(p => p.id === activeParticipantId)?.name || planForm.changedBy
       })
     });
@@ -788,7 +783,7 @@ async function handleGeneratePlan(e) {
           <div>
             <h2>Route Generator</h2>
             <h3 className="heading-with-help">Generate Optimized Route
-              <HelpTip label="About route generation">Uses the full activity list. Budget selections and manual calendar times are not applied. Enter your starting location, time and travel speed below.</HelpTip>
+              <HelpTip label="About route generation">Uses the full activity list. Budget selections and manual calendar times are not applied. Enter your starting location, time and travel mode below.</HelpTip>
             </h3>
             <p className="text-muted">Generates a separate route; your manual schedule stays unchanged.</p>
             <form onSubmit={handleGeneratePlan} className="form-grid" style={{ marginBottom: '20px' }}>
@@ -802,7 +797,12 @@ async function handleGeneratePlan(e) {
                 required
               />
               <label className="form-field">Route Start Date and Time<input type="datetime-local" value={planForm.startTime} onChange={e => setPlanForm({...planForm, startTime: e.target.value})} required /></label>
-              <label className="form-field">Travel Speed (km/h)<input type="number" min="1"  value={planForm.speedKmh} onChange={e => setPlanForm({...planForm, speedKmh: e.target.value})} required /></label>
+              <TravelModeSelect
+                label="Travel mode"
+                value={planForm.travelMode}
+                onChange={travelMode => setPlanForm(form => ({ ...form, travelMode }))}
+                disabled={loading}
+              />
               <button type="submit" className="btn-primary" style={{ gridColumn: '1 / -1' }} disabled={loading || !planForm.startPlace}>{loading ? 'Generating...' : 'Generate Route'}</button>
             </form>
 

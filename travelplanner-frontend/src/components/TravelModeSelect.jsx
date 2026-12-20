@@ -1,6 +1,6 @@
-export default function TravelModeSelect({ value, onChange, disabled }) {
+export default function TravelModeSelect({ value, onChange, disabled, label = 'Travel mode to this activity' }) {
   return (
-    <label>Travel mode to this activity
+    <label className="form-field">{label}
       <select value={value} disabled={disabled} onChange={event => onChange(event.target.value)}>
         <option value="Walk">Walking</option>
         <option value="Drive">Driving</option>
