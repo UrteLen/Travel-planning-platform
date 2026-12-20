@@ -703,10 +703,12 @@ async function handleGeneratePlan(e) {
             </form>
 
             <div>
-              <h3>Spent vs Limit & Status</h3>
-              {categoryResults ? (
+              <h3>Spending by category</h3>
+              {categoryResults?.length > 0 ? (
                 <CategoryBars results={categoryResults} />
-              ) : <p className="text-muted">Loading authoritative category status...</p>}
+              ) : (
+                <p className="text-muted">{categoryResults ? 'Save limits to compare spending with your budget.' : 'Loading budget status...'}</p>
+              )}
             </div>
           </div>
         )}
@@ -746,12 +748,12 @@ async function handleGeneratePlan(e) {
               <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Adding...' : 'Add Expense'}</button>
             </form>
 
-            <div style={{ marginBottom: '30px' }}>
-              <h3>Category Spending Summary</h3>
-              {categoryResults ? (
+            {categoryResults?.length > 0 && (
+              <div style={{ marginBottom: '30px' }}>
+                <h3>Spending by category</h3>
                 <CategoryBars results={categoryResults} />
-              ) : <p className="text-muted">Loading authoritative category summary...</p>}
-            </div>
+              </div>
+            )}
 
             <h3>Expense History</h3>
             {expensesList.length > 0 ? (
