@@ -237,7 +237,7 @@ export default function ActivitiesPanel({
     const cost = Number(form.estimatedCost);
     const duration = Number(form.durationHours);
     if (!form.name.trim() || !Number.isFinite(duration) || duration <= 0 || !Number.isFinite(cost) || cost < 0) {
-      setError('Check the name, duration and cost.'); return;
+      setError('Enter a name, a duration greater than zero and a non-negative cost.'); return;
     }
     if (form.dailyHours && Boolean(form.openingTime) !== Boolean(form.closingTime)) {
       setError('Add both opening and closing times, or leave both empty.'); return;
@@ -426,7 +426,7 @@ export default function ActivitiesPanel({
           </label>
           <div className="related-fields">
           <label className="form-field">Duration (hours)
-          <input aria-label="Duration in hours" type="number" min="0.25" max="500" step="any"
+          <input aria-label="Duration in hours" type="number" min="0" step="any"
                  value={form.durationHours}
                  onChange={e => setForm(f => ({ ...f, durationHours: e.target.value }))} required />
           </label>
