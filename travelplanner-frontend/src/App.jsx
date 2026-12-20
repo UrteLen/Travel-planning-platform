@@ -791,9 +791,8 @@ async function handleGeneratePlan(e) {
         {activeTab === 'itinerary' && (
           <div>
             <h2 className="heading-with-help">Route generator
-              <HelpTip label="About route generation">Uses the full activity list. Budget selections and manual calendar times are not applied. Enter your starting location, time and travel speed below.</HelpTip>
+              <HelpTip label="About route generation">Routes use all activities and ignore budget selections and scheduled times. Generating a route won’t change your calendar.</HelpTip>
             </h2>
-            <p className="text-muted">Generating a route won’t change your calendar.</p>
             <form onSubmit={handleGeneratePlan} className="form-grid" style={{ marginBottom: '20px' }}>
               <PlaceAutocomplete
                 apiBase={API_BASE}
@@ -809,17 +808,19 @@ async function handleGeneratePlan(e) {
               <button type="submit" className="btn-primary" style={{ gridColumn: '1 / -1' }} disabled={loading || !planForm.startPlace}>{loading ? 'Generating...' : 'Generate Route'}</button>
             </form>
 
-            <h3>Last Generated Route</h3>
-            {planResult.length > 0 ? (
-              <ul className="list">
-                {planResult.map((visit, idx) => (
-                  <li key={idx} className="list-item">
-                    <strong>{visit.name}</strong>
-                    <span>{new Date(visit.arrivalTime).toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit', hour12: false})} – {new Date(visit.departureTime).toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit', hour12: false})}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-muted">No itinerary planned yet. Add activities in Things to do, then generate a route here.</p>}
+            {planResult.length > 0 && (
+              <section>
+                <h3>Suggested Route</h3>
+                <ul className="list">
+                  {planResult.map((visit, idx) => (
+                    <li key={idx} className="list-item">
+                      <strong>{visit.name}</strong>
+                      <span>{new Date(visit.arrivalTime).toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit', hour12: false})} – {new Date(visit.departureTime).toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit', hour12: false})}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <div className="overview-actions">
               {planResult.length > 0 && (
                 <button type="button" className="btn-primary" onClick={() => {

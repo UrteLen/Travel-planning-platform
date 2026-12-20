@@ -327,6 +327,12 @@ input[type='checkbox'] { accent-color: var(--blue); }
   line-height: 1.5;
 }
 
+@media (max-width: 600px) {
+  .heading-with-help { position: relative; }
+  .heading-with-help .help-tip { position: static; }
+  .heading-with-help .help-tip-content { width: min(280px, 100%); }
+}
+
 /* ---------- trips page ---------- */
 .trip-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 20px; }
 .trip-card {

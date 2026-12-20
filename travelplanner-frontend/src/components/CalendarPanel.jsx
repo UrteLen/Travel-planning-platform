@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { API_BASE } from '../apiConfig';
 import './CalendarPanel.css';
+import HelpTip from './HelpTip';
 import TravelModeSelect from './TravelModeSelect';
 import TravelTimePreview from './TravelTimePreview';
 
@@ -152,8 +153,9 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
 
   return (
     <section className="cp-shell" aria-label="Trip calendar">
-      <h2>Trip Calendar</h2>
-      <p className="text-muted cp-description">Changes to your schedule won’t affect the generated route.</p>
+      <h2 className="heading-with-help">Trip Calendar
+        <HelpTip label="About your calendar">Changes to your schedule won’t affect the generated route.</HelpTip>
+      </h2>
 
       <div className="cp-date-controls">
         <button type="button" className="btn-secondary" onClick={() => { setDay(moveDay(day, -1)); setEditingId(''); }}
@@ -170,7 +172,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
       {message && <p className="text-muted cp-message" role="status">{message}</p>}
       {loading ? <p className="text-muted cp-empty">Loading calendar...</p> : (
         <>
-          <h3>Manual Schedule ({scheduled.length})</h3>
+          <h3>Scheduled Activities ({scheduled.length})</h3>
           {scheduled.length === 0 ? <p className="text-muted cp-empty">No activities scheduled for this day.</p> : (
             <ul className="list">
               {scheduled.map(entry => (
@@ -218,16 +220,18 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
             </ul>
           )}
 
-          <h3>Generated Route Suggestion ({generated.length})</h3>
-          {generated.length === 0 ? <p className="text-muted cp-empty">No generated route visits for this day.</p> : (
-            <ul className="list">
-              {generated.map((visit, i) => (
-                <li className="list-item cp-row" key={`${visit.name}-${i}`}>
-                  <strong>{visit.name}</strong>
-                  <span className="cp-time">{timeFrom(visit.arrivalTime)} – {timeFrom(visit.departureTime)}</span>
-                </li>
-              ))}
-            </ul>
+          {generated.length > 0 && (
+            <section>
+              <h3>Suggested Route</h3>
+              <ul className="list">
+                {generated.map((visit, i) => (
+                  <li className="list-item cp-row" key={`${visit.name}-${i}`}>
+                    <strong>{visit.name}</strong>
+                    <span className="cp-time">{timeFrom(visit.arrivalTime)} – {timeFrom(visit.departureTime)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </>
       )}
