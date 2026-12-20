@@ -54,9 +54,15 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
           <h2>Summary & PDF</h2>
           <p className="text-muted">{trip.name} · {trip.destination}</p>
         </div>
-        <button className="btn-primary" onClick={exportPdf} disabled={exporting}>
-          {exporting ? 'Exporting...' : 'Export PDF'}
-        </button>
+        <div className="summary-export">
+          <button className="btn-primary" onClick={exportPdf} disabled={exporting}
+                  aria-describedby={plan.length === 0 ? 'pdf-route-note' : undefined}>
+            {exporting ? 'Exporting...' : 'Export PDF'}
+          </button>
+          {plan.length === 0 && (
+            <p id="pdf-route-note" className="text-muted">The PDF won’t include an itinerary.</p>
+          )}
+        </div>
       </div>
 
       {exportError && <p className="panel-error">{exportError}</p>}
@@ -100,7 +106,9 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
 
       <div className="summary-section">
         <h3>Generated Route</h3>
-        <p className="text-muted">The PDF includes this route. Your manual schedule is in Calendar.</p>
+        {plan.length > 0 && (
+          <p className="text-muted">The PDF includes this route. Your manual schedule is in Calendar.</p>
+        )}
         {plan.length > 0 ? (
           <ul className="list">
             {plan.map((v, i) => (

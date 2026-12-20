@@ -290,6 +290,7 @@ input[type='checkbox'] { accent-color: var(--blue); }
 .data-table th { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
 
 .summary-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.summary-export { display: grid; justify-items: start; gap: 8px; }
 .summary-section { margin-top: 28px; }
 .budget-table { overflow-x: auto; }
 .budget-scroll-hint { display: none; }
