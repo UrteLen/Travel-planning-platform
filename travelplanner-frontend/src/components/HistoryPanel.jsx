@@ -54,7 +54,7 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
 
   return (
     <div>
-      <h2>Version History</h2>
+      <h2>Version history</h2>
       <p className="text-muted">
         A version is saved whenever a plan is generated, an expense is added or category limits are saved.
         Restoring a version brings back its budget, plan and activity list as a new version.

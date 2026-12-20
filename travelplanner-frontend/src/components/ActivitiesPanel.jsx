@@ -111,6 +111,7 @@ export default function ActivitiesPanel({
   const [loading, setLoading] = useState(true);
   const [busyVote, setBusyVote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importFile, setImportFile] = useState(null);
   const importInput = useRef(null);
@@ -390,6 +391,8 @@ export default function ActivitiesPanel({
     );
   }
 
+  const scheduledEdit = Boolean(form?.id && schedulesFor(form.id).length);
+
   return (
       <section className="ap-shell" aria-label="Activities and voting">
         {error && <div className="error-banner" role="alert">{error}</div>}
@@ -403,30 +406,27 @@ export default function ActivitiesPanel({
         </p>
       )}
 
-      <button type="button" className="btn-primary ap-main-button" disabled={saving}
-              onClick={() => { setError(''); setMessage(''); setForm(form ? null : initialForm()); }}>
-        {form ? 'Close Activity Form' : 'Add Activity'}
-      </button>
-
       {form && (
         <form onSubmit={saveActivity} className="form-grid ap-activity-form">
-          {form.id && <h3>Edit Activity</h3>}
-          {form.id && schedulesFor(form.id).length > 0 && (
+          <h3>{form.id ? 'Edit Activity' : 'Add Activity'}</h3>
+          {scheduledEdit && (
             <p className="text-muted">Remove this activity from the calendar before changing its location, duration or opening hours.</p>
           )}
-          <label className="form-field">Activity Name
-          <input aria-label="Activity name" autoFocus value={form.name}
-                 onChange={e => setForm(f => ({ ...f, name: e.target.value }))} maxLength={120} required />
-          </label>
-          <label className="form-field">Category
-          <select aria-label="Activity category" value={form.category}
-                  onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
-            {CATEGORIES.map(name => <option value={name} key={name}>{name}</option>)}
-          </select>
-          </label>
+          <div className="related-fields">
+            <label className="form-field">Activity Name
+            <input aria-label="Activity name" autoFocus value={form.name}
+                   onChange={e => setForm(f => ({ ...f, name: e.target.value }))} maxLength={120} required />
+            </label>
+            <label className="form-field">Category
+            <select aria-label="Activity category" value={form.category}
+                    onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
+              {CATEGORIES.map(name => <option value={name} key={name}>{name}</option>)}
+            </select>
+            </label>
+          </div>
           <div className="related-fields">
           <label className="form-field">Duration (hours)
-          <input aria-label="Duration in hours" type="number" min="0" step="any"
+          <input disabled={scheduledEdit} aria-label="Duration in hours" type="number" min="0" step="any"
                  value={form.durationHours}
                  onChange={e => setForm(f => ({ ...f, durationHours: e.target.value }))} required />
           </label>
@@ -444,7 +444,13 @@ export default function ActivitiesPanel({
           </label>
           <HelpTip label="About optional activities">This is a planning label. Marking an activity as required does not guarantee its inclusion in automatic selections or routes.</HelpTip>
           </div>
-          <PlaceAutocomplete
+          {form.id && form.place && !form.location && (
+            <a href={`https://www.google.com/maps/search/?api=1&query=${form.place.latitude}%2C${form.place.longitude}`}
+               target="_blank" rel="noopener noreferrer">
+              View saved location on Google Maps
+            </a>
+          )}
+          {!scheduledEdit && <PlaceAutocomplete
             apiBase={API_BASE}
             includeHours
             label="Location"
@@ -453,7 +459,7 @@ export default function ActivitiesPanel({
             onValueChange={handleLocationChange}
             onSelect={handlePlaceSelect}
             required={!form.id}
-          />
+          />}
           {form.place && !form.editingHours && (
             <>
               {form.weeklyHours ? (
@@ -461,9 +467,9 @@ export default function ActivitiesPanel({
               ) : form.openingTime ? (
                 <p>Open daily {form.openingTime}–{form.closingTime}</p>
               ) : (
-                <p className="text-muted">No opening hours available. Hours will be unrestricted unless you add them.</p>
+                <p className="text-muted">No opening hours set.</p>
               )}
-              <button type="button" className="btn-secondary"
+              <button type="button" className="btn-secondary" disabled={scheduledEdit}
                       onClick={() => setForm(f => ({ ...f, editingHours: true }))}>
                 Edit opening hours
               </button>
@@ -499,16 +505,31 @@ export default function ActivitiesPanel({
               Set hours by day
             </button>
           </details>}
-          <button type="submit" className="btn-primary" disabled={saving || !tripId || !form.place}>
-            {saving ? 'Saving...' : form.id ? 'Save Changes' : 'Save Activity'}
-          </button>
-          <button type="button" className="btn-secondary" disabled={saving} onClick={() => { setForm(null); setError(''); }}>Cancel</button>
+          <div className="ap-actions">
+            <button type="submit" className="btn-primary" disabled={saving || !tripId || !form.place}>
+              {saving ? 'Saving...' : form.id ? 'Save Changes' : 'Save Activity'}
+            </button>
+            <button type="button" className="btn-secondary" disabled={saving} onClick={() => { setForm(null); setError(''); }}>Cancel</button>
+          </div>
         </form>
       )}
 
-      <details className="ap-import-section">
-        <summary>Import Activities from JSON</summary>
-      <form onSubmit={importActivities} className="ap-import-form" aria-label="Import activities">
+      <div className="ap-toolbar">
+        {!form && (
+          <button type="button" className="btn-primary" disabled={saving}
+                  onClick={() => { setError(''); setMessage(''); setForm(initialForm()); }}>
+            Add Activity
+          </button>
+        )}
+
+        <button type="button" className="ap-import-toggle" aria-expanded={importOpen}
+                aria-controls="activity-import" onClick={() => setImportOpen(open => !open)}>
+          <span aria-hidden="true">{importOpen ? '▼' : '▶'}</span> Import from JSON
+        </button>
+      </div>
+
+      <form id="activity-import" hidden={!importOpen} onSubmit={importActivities}
+            className="ap-import-form" aria-label="Import activities">
         <label htmlFor="activity-import-file">Import Activities from JSON</label>
         <p id="activity-import-help" className="text-muted">
           Choose a JSON file containing a list of activities. Imported activities are added to this trip.
@@ -522,7 +543,6 @@ export default function ActivitiesPanel({
           </button>
         </div>
       </form>
-      </details>
 
       <h3>Suggested Activities ({activities.length})</h3>
       <div className="ap-filter-row">
@@ -574,22 +594,28 @@ export default function ActivitiesPanel({
                   {renderScheduleStatus(activity.id)}
                   <div className="ap-votes" role="group" aria-label={`Votes for ${activity.name}`}>
                     <button type="button" className={`btn-secondary${userVote === 'Upvote' ? ' ap-voted' : ''}`}
-                            aria-pressed={userVote === 'Upvote'} disabled={!participantId || !votesReady || busyVote === activity.id}
-                            onClick={() => castVote(activity.id, 'Upvote')}>👍 {up}</button>
+                            aria-label={`Upvote, ${up} votes`} aria-pressed={userVote === 'Upvote'} disabled={!participantId || !votesReady || busyVote === activity.id}
+                            onClick={() => castVote(activity.id, 'Upvote')}>
+                      👍 {up}
+                    </button>
                     <button type="button" className={`btn-secondary${userVote === 'Downvote' ? ' ap-voted' : ''}`}
-                            aria-pressed={userVote === 'Downvote'} disabled={!participantId || !votesReady || busyVote === activity.id}
-                            onClick={() => castVote(activity.id, 'Downvote')}>👎 {down}</button>
+                            aria-label={`Downvote, ${down} votes`} aria-pressed={userVote === 'Downvote'} disabled={!participantId || !votesReady || busyVote === activity.id}
+                            onClick={() => castVote(activity.id, 'Downvote')}>
+                      👎 {down}
+                    </button>
                   </div>
                 </div>
-                <button type="button" className="btn-secondary" disabled={saving || scheduling || !!form}
-                        onClick={() => editActivity(activity)}>Edit</button>
-                <button type="button" className="btn-secondary" disabled={saving || scheduling || !!form}
-                        onClick={() => deleteActivity(activity)}>Delete</button>
-                <button type="button" className="btn-secondary ap-schedule-toggle"
-                        disabled={scheduling || saving || !!form?.id}
-                        onClick={() => { setScheduleError(''); setScheduleSource('list'); setScheduleId(id => scheduleSource === 'list' && id === activity.id ? '' : activity.id); }}>
-                  {scheduleSource === 'list' && scheduleId === activity.id ? 'Cancel' : schedulesFor(activity.id).length > 0 ? 'Schedule Again' : 'Schedule'}
-                </button>
+                <div className="ap-actions">
+                  <button type="button" className="btn-secondary" disabled={saving || scheduling || !!form}
+                          onClick={() => editActivity(activity)}>Edit</button>
+                  <button type="button" className="btn-secondary btn-danger" disabled={saving || scheduling || !!form}
+                          onClick={() => deleteActivity(activity)}>Delete</button>
+                  <button type="button" className="btn-primary ap-schedule-toggle"
+                          disabled={scheduling || saving || !!form?.id}
+                          onClick={() => { setScheduleError(''); setScheduleSource('list'); setScheduleId(id => scheduleSource === 'list' && id === activity.id ? '' : activity.id); }}>
+                    {scheduleSource === 'list' && scheduleId === activity.id ? 'Cancel' : schedulesFor(activity.id).length > 0 ? 'Schedule Again' : 'Schedule'}
+                  </button>
+                </div>
                 {scheduleSource === 'list' && scheduleId === activity.id && (
                   renderScheduleForm(activity.id)
                 )}

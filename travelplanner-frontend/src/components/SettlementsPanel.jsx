@@ -21,7 +21,7 @@ export default function SettlementsPanel({ apiBase, trip }) {
 
     return (
     <div>
-      <h2>Balances & Settlements</h2>
+      <h2>Balances</h2>
       {error && <p className="panel-error">{error}</p>}
       {payments === null && !error && <p className="text-muted">Calculating payments...</p>}
       {payments !== null && payments.length === 0 && <p className="text-muted">Everyone is settled up.</p>}

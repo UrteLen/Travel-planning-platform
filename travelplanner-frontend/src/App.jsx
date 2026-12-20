@@ -19,6 +19,8 @@ import { getAuth, saveAuth, clearAuth, installAuthFetch } from './auth';
 
 installAuthFetch(API_BASE);
 
+const tripDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
 const TAB_ITEMS = [
   { id: 'overview', label: 'Home' },
   { id: 'participants', label: 'People' },
@@ -27,10 +29,10 @@ const TAB_ITEMS = [
   { id: 'activities', label: 'Things to do' },
   { id: 'itinerary', label: 'Route generator' },
   { id: 'calendar', label: 'Calendar' },
-  { id: 'settlements', label: 'Who owes who' },
+  { id: 'settlements', label: 'Balances' },
   { id: 'recommendations', label: 'Recommendations' },
   { id: 'checklist', label: 'Packing list' },
-  { id: 'history', label: 'Changes' },
+  { id: 'history', label: 'Version history' },
   { id: 'summary', label: 'Summary & PDF' }
 ];
 
@@ -530,7 +532,7 @@ async function handleGeneratePlan(e) {
                   <div key={t.id} className="trip-card">
                     <span className="trip-card-name">{t.name}</span>
                     <span>{t.destination}</span>
-                    <span className="text-muted">{t.startDate.slice(0, 10)} → {t.endDate.slice(0, 10)} · {t.role} · code {t.inviteCode}</span>
+                    <span className="text-muted">{tripDate.format(new Date(t.startDate.slice(0, 10)))} → {tripDate.format(new Date(t.endDate.slice(0, 10)))} · {t.role} · code {t.inviteCode}</span>
                     <button className="btn-primary" onClick={() => openMyTrip(t.id, t.participantId)}>Open</button>
                   </div>
                 ))}
@@ -603,7 +605,11 @@ async function handleGeneratePlan(e) {
           <div className="trip-bar-right">
             <span className="code-badge">CODE {currentTrip.inviteCode}</span>
             <button type="button" className="btn-primary" onClick={copyInviteCode}>{codeCopied ? 'Copied!' : 'Invite friends'}</button>
-            <button type="button" className="btn-outline" onClick={() => { setActiveTab('summary'); setErrorMessage(''); }}>Open PDF summary</button>
+            {activeTab !== 'summary' && (
+              <button type="button" className="btn-outline" onClick={() => { setActiveTab('summary'); setErrorMessage(''); }}>
+                Summary & PDF
+              </button>
+            )}
           </div>
         </section>
 
@@ -649,7 +655,7 @@ async function handleGeneratePlan(e) {
                 </div>
               </div>
               <div className="stat-box">
-                <h3>Who owes who</h3>
+                <h3>Balances</h3>
                 <p className="text-muted">See the fewest payments needed to settle up.</p>
                 <div className="overview-actions">
                   <button type="button" className="btn-outline" onClick={() => setActiveTab('settlements')}>Open balances</button>
@@ -682,7 +688,7 @@ async function handleGeneratePlan(e) {
 
         {activeTab === 'categories' && (
           <div>
-            <h2>Category Limits & Budget Status</h2>
+            <h2>Budget limits</h2>
             <form onSubmit={handleSetLimits} className="form-grid budget-limits-form">
               {Object.keys(categoryLimits).map(cat => (
                 <div key={cat} className="input-group">
@@ -701,17 +707,19 @@ async function handleGeneratePlan(e) {
             </form>
 
             <div>
-              <h3>Spent vs Limit & Status</h3>
-              {categoryResults ? (
+              <h3>Spending by category</h3>
+              {categoryResults?.length > 0 ? (
                 <CategoryBars results={categoryResults} />
-              ) : <p className="text-muted">Loading authoritative category status...</p>}
+              ) : (
+                <p className="text-muted">{categoryResults ? 'Save limits to compare spending with your budget.' : 'Loading budget status...'}</p>
+              )}
             </div>
           </div>
         )}
 
         {activeTab === 'expenses' && (
   <div>
-    <h2>Record an Expense</h2>
+    <h2>Expenses</h2>
     <BudgetAlerts results={categoryResults} expenses={expensesList} />
     <form onSubmit={handleAddExpense} className="form-grid budget-limits-form">
               <label className="form-field">Amount (€)
@@ -744,12 +752,12 @@ async function handleGeneratePlan(e) {
               <button type="submit" className="btn-primary" disabled={loading}>{loading ? 'Adding...' : 'Add Expense'}</button>
             </form>
 
-            <div style={{ marginBottom: '30px' }}>
-              <h3>Category Spending Summary</h3>
-              {categoryResults ? (
+            {categoryResults?.length > 0 && (
+              <div style={{ marginBottom: '30px' }}>
+                <h3>Spending by category</h3>
                 <CategoryBars results={categoryResults} />
-              ) : <p className="text-muted">Loading authoritative category summary...</p>}
-            </div>
+              </div>
+            )}
 
             <h3>Expense History</h3>
             {expensesList.length > 0 ? (
@@ -767,7 +775,7 @@ async function handleGeneratePlan(e) {
 
         {activeTab === 'activities' && (
           <div>
-            <h2>Activities & Voting</h2>
+            <h2>Things to do</h2>
             <ActivitiesPanel
                 tripId={currentTrip.id}
                 participants={participantsList}
@@ -786,11 +794,9 @@ async function handleGeneratePlan(e) {
 
         {activeTab === 'itinerary' && (
           <div>
-            <h2>Route Generator</h2>
-            <h3 className="heading-with-help">Generate Optimized Route
-              <HelpTip label="About route generation">Uses the full activity list. Budget selections and manual calendar times are not applied. Enter your starting location, time and travel speed below.</HelpTip>
-            </h3>
-            <p className="text-muted">Generates a separate route; your manual schedule stays unchanged.</p>
+            <h2 className="heading-with-help">Route generator
+              <HelpTip label="About route generation">Routes use all activities and ignore budget selections and scheduled times. Generating a route won’t change your calendar.</HelpTip>
+            </h2>
             <form onSubmit={handleGeneratePlan} className="form-grid" style={{ marginBottom: '20px' }}>
               <PlaceAutocomplete
                 apiBase={API_BASE}
@@ -806,17 +812,19 @@ async function handleGeneratePlan(e) {
               <button type="submit" className="btn-primary" style={{ gridColumn: '1 / -1' }} disabled={loading || !planForm.startPlace}>{loading ? 'Generating...' : 'Generate Route'}</button>
             </form>
 
-            <h3>Last Generated Route</h3>
-            {planResult.length > 0 ? (
-              <ul className="list">
-                {planResult.map((visit, idx) => (
-                  <li key={idx} className="list-item">
-                    <strong>{visit.name}</strong>
-                    <span>{new Date(visit.arrivalTime).toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit', hour12: false})} – {new Date(visit.departureTime).toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit', hour12: false})}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-muted">No itinerary planned yet. Add activities in the Activities tab, then generate a plan here.</p>}
+            {planResult.length > 0 && (
+              <section>
+                <h3>Suggested Route</h3>
+                <ul className="list">
+                  {planResult.map((visit, idx) => (
+                    <li key={idx} className="list-item">
+                      <strong>{visit.name}</strong>
+                      <span>{new Date(visit.arrivalTime).toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit', hour12: false})} – {new Date(visit.departureTime).toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit', hour12: false})}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <div className="overview-actions">
               {planResult.length > 0 && (
                 <button type="button" className="btn-primary" onClick={() => {
@@ -824,7 +832,7 @@ async function handleGeneratePlan(e) {
                   setActiveTab('calendar');
                 }}>View in Calendar</button>
               )}
-              <button type="button" className="btn-secondary" onClick={() => setActiveTab('activities')}>Open Activities</button>
+              <button type="button" className="btn-secondary" onClick={() => setActiveTab('activities')}>Open Things to do</button>
             </div>
           </div>
         )}

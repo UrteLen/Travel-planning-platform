@@ -16,7 +16,7 @@ This platform will be designed to help group of planners plan, budget and settle
 6. **Recommendation system based on the selected destination:** Users will be able to select the city they are visiting, and the system will provide recommended places by category (food, accommodation, activities). Recommendations can be filtered by rating.
 7. **Automatic daily itinerary optimisation:** An optimal order of visits is generated from the selected places, taking into account distances, opening hours, duration of visits, and the start and end of the day.
 8. **Calendar and overall trip overview:** A visual overview of days and activities.
-9. **Checklists and location review journal:** Preparation and packing lists; after a visit, comments, ratings and photos detailing what you liked or didn’t like about a specific location.
+9. **Packing list:** Each trip member has a personal preparation and packing list, grouped by category, with items that can be marked as packed or removed and a progress bar showing how much is ready.
 10. **Plan version history, automatic re-planning and summary:** Who changed the plan and when, comparison and restoration of versions without affecting other changes, when an activity is cancelled, the system suggests an alternative and a comprehensive trip summary (expenses, timetables, payments) with the option to export to PDF.
 
 ---

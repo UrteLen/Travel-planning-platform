@@ -46,28 +46,28 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
   const results = summary?.results || [];
   const totalPlanned = results.reduce((sum, r) => sum + r.limit, 0);
   const totalSpent = summary?.totalSpent ?? 0;
-  const warnings = [];
-  if (summary && results.length === 0) warnings.push('No category limits are set, so the budget part of the PDF will be empty.');
-  if (plan.length === 0) warnings.push('No itinerary has been generated, so the PDF itinerary will be empty.');
-  if (expenses.length === 0) warnings.push('No expenses are recorded yet.');
 
   return (
     <div>
       <div className="summary-header">
         <div>
-          <h2>Trip Summary</h2>
+          <h2>Summary & PDF</h2>
           <p className="text-muted">{trip.name} · {trip.destination}</p>
         </div>
-        <button className="btn-primary" onClick={exportPdf} disabled={exporting}>
-          {exporting ? 'Exporting...' : 'Export PDF'}
-        </button>
+        <div className="summary-export">
+          <button className="btn-primary" onClick={exportPdf} disabled={exporting}
+                  aria-describedby={plan.length === 0 ? 'pdf-route-note' : undefined}>
+            {exporting ? 'Exporting...' : 'Export PDF'}
+          </button>
+          {plan.length === 0 && (
+            <p id="pdf-route-note" className="text-muted">The PDF won’t include an itinerary.</p>
+          )}
+        </div>
       </div>
 
       {exportError && <p className="panel-error">{exportError}</p>}
-      {warnings.length > 0 && (
-        <div className="alert-list">
-          {warnings.map(w => <div key={w} className="alert-box warning">{w}</div>)}
-        </div>
+      {summary && results.length === 0 && (
+        <p className="alert-box warning">No budget limits set.</p>
       )}
 
       {!summary ? (
@@ -80,28 +80,35 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
             <div className="stat-box"><h3>Cost per person</h3><p className="stat-value">{eur(summary.costPerPerson)}</p></div>
           </div>
 
-          <div className="summary-section">
-            <h3>Budget by category</h3>
-            <table className="data-table">
-              <thead><tr><th>Category</th><th>Limit</th><th>Spent</th><th>Status</th></tr></thead>
-              <tbody>
-                {results.map(r => (
-                  <tr key={r.category}>
-                    <td><strong>{r.category}</strong></td>
-                    <td>{eur(r.limit)}</td>
-                    <td>{eur(r.actualSpent)}</td>
-                    <td><span className={`badge ${r.status.toLowerCase()}`}>{r.status}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {results.length > 0 && (
+            <div className="summary-section">
+              <h3>Budget by category</h3>
+              <p className="text-muted budget-scroll-hint">Scroll sideways to see all columns →</p>
+              <div className="budget-table" role="region" aria-label="Budget by category" tabIndex={0}>
+                <table className="data-table">
+                  <thead><tr><th>Category</th><th>Limit</th><th>Spent</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {results.map(r => (
+                      <tr key={r.category}>
+                        <td><strong>{r.category}</strong></td>
+                        <td>{eur(r.limit)}</td>
+                        <td>{eur(r.actualSpent)}</td>
+                        <td><span className={`badge ${r.status.toLowerCase()}`}>{r.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </>
       )}
 
       <div className="summary-section">
         <h3>Generated Route</h3>
-        <p className="text-muted">The PDF includes this route. Your manual schedule is in Calendar.</p>
+        {plan.length > 0 && (
+          <p className="text-muted">The PDF includes this route. Your manual schedule is in Calendar.</p>
+        )}
         {plan.length > 0 ? (
           <ul className="list">
             {plan.map((v, i) => (
