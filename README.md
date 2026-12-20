@@ -37,10 +37,15 @@ Requires Docker Desktop. Run these once, from the repository root:
 
 1. Copy `.env.example` to `.env` and choose a local password.
 2. Start the database: `docker compose up -d`
-3. Install the EF Core tool: `dotnet tool install --global dotnet-ef`
-4. Save the connection string as a user secret (use the same password as in `.env`):
+3. Save the connection string as a user secret (use the same password as in `.env`):
    `dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=travelplanner;Username=travel;Password=YOUR_PASSWORD" --project TravelPlanner`
-5. Create the tables: `dotnet ef database update --project TravelPlanner`
+
+The tables are created and updated automatically when the API starts, so you do not need to run any migration command, also after pulling new migrations.
+
+Stop the database with `docker compose down` (your data is kept).
+
+The tables are created and updated automatically when the API starts, so you do not need to run any migration command, also after pulling new migrations.
+Stop the database with `docker compose down` (your data is kept).
 
 After pulling changes that include new migrations, run step 5 again.
 Stop the database with `docker compose down` (your data is kept).

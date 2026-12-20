@@ -107,6 +107,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 var app = builder.Build();
 
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<TravelPlannerDbContext>().Database.MigrateAsync();
+}
+
 app.UseCors("AllowAll");
 
 app.UseExceptionHandler(errorApp =>
