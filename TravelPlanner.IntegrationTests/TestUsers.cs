@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using TravelPlanner.Requests;
@@ -8,7 +9,7 @@ namespace TravelPlanner.IntegrationTests;
 internal static class TestUsers
 {
     public static async Task<HttpClient> CreateLoggedInClientAsync(
-        this ApiFactory factory,
+        this WebApplicationFactory<Program> factory,
         CancellationToken cancellationToken,
         string displayName = "Integration Test User")
     {

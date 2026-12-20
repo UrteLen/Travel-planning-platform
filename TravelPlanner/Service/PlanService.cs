@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using TravelPlanner.Data;
 using TravelPlanner.Enums;
-using TravelPlanner.Models;
-using TravelPlanner.Responses;
+using TravelPlanner.Exceptions;
 using TravelPlanner.Extensions;
+using TravelPlanner.Models;
+using TravelPlanner.Requests;
+using TravelPlanner.Responses;
 
 namespace TravelPlanner.Service;
 
@@ -26,59 +28,74 @@ public class PlanService
         _db = db;
     }
 
-    public async Task<(List<PlannedVisit>? Plan, string? ValidationError)> GeneratePlanAsync(
-        Guid tripId,
-        double startLatitude,
-        double startLongitude,
-        DateTime startTime,
-        double speedKmh,
-        string changedBy)
+    public async Task<List<PlannedVisit>?> GeneratePlanAsync(
+        Guid tripId, Guid userId, GeneratePlanRequest request, CancellationToken cancellationToken)
     {
-        var trip = await _tripService.FindTripByIdForUpdateAsync(tripId);
+        // Do not hold a database lock while waiting for Google Routes.
+        var snapshot = await _db.Trips.AsNoTracking()
+            .Include(trip => trip.Activities)
+            .SingleOrDefaultAsync(trip => trip.Id == tripId &&
+                trip.Participants.Any(member => member.UserId == userId), cancellationToken);
+        if (snapshot is null)
+        {
+            return null;
+        }
 
+        var start = new GeoLocation(request.StartLatitude, request.StartLongitude);
+        var plan = await _dayPlanningService.DayPlanAsync(
+            snapshot.Activities.Select(ToPlace),
+            start,
+            DateTime.SpecifyKind(request.StartTime, DateTimeKind.Unspecified),
+            request.TravelMode,
+            snapshot.GetTravelTimeZone(request.TravelMode, start),
+            cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var trip = await _tripService.FindTripByIdForUpdateAsync(tripId);
         if (trip is null)
         {
-            return (null, null);
+            return null;
         }
 
         try
         {
-            if (speedKmh <= 0)
+            if (!trip.Participants.Any(member => member.UserId == userId))
             {
-                return (null, "Speed must be positive");
+                return null;
             }
 
-            GeoLocation start;
-            try
+            if (!HasSameRouteInputs(snapshot, trip))
             {
-                start = new GeoLocation(startLatitude, startLongitude);
-            }
-            catch (ArgumentOutOfRangeException)
-            {
-                return (null, "Invalid start coordinates");
+                throw new RouteInputsChangedException();
             }
 
-            var places = trip.Activities.Select(ToPlace).ToList();
-            trip.Plan = _dayPlanningService.DayPlan(
-                places,
-                start,
-                DateTime.SpecifyKind(startTime, DateTimeKind.Unspecified),
-                speedKmh);
-
+            trip.Plan = plan;
             await _versionService.SaveVersionAsync(
                 trip.Id,
                 trip.Budget,
                 trip.Plan,
                 trip.Activities,
-                changedBy);
+                request.ChangedBy);
             await _tripService.SaveChangesAsync();
 
-            return (trip.Plan, null);
+            return trip.Plan;
         }
         finally
         {
             await _tripService.RollbackTransactionAsync();
         }
+    }
+
+    private static bool HasSameRouteInputs(Trip snapshot, Trip current)
+    {
+        var routeInputs = (TripActivity activity) => (
+            activity.Id, activity.Name, activity.Location, activity.Duration,
+            activity.OpeningTime, activity.ClosingTime, activity.WeeklyHours);
+
+        return snapshot.DestinationLatitude == current.DestinationLatitude
+            && snapshot.DestinationLongitude == current.DestinationLongitude
+            && snapshot.Activities.OrderBy(a => a.Id).Select(routeInputs)
+                .SequenceEqual(current.Activities.OrderBy(a => a.Id).Select(routeInputs));
     }
 
     public async Task<List<PlannedVisitResponse>?> GetPlanAsync(Guid tripId)

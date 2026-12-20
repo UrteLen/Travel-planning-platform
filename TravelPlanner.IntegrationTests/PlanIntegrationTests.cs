@@ -1,7 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using TravelPlanner.Enums;
+using TravelPlanner.Models;
 using TravelPlanner.Requests;
+using TravelPlanner.Service;
 
 namespace TravelPlanner.IntegrationTests;
 
@@ -15,8 +21,12 @@ public class PlanIntegrationTests
 
     public PlanIntegrationTests(ApiFactory factory) => _factory = factory;
 
-    private static GeneratePlanRequest Request(double speed = 30, double latitude = VilniusLatitude, string changedBy = "Urte") =>
-        new(latitude, VilniusLongitude, DateTime.Today.AddDays(3).AddHours(9), speed, changedBy);
+    private static GeneratePlanRequest Request(double latitude = VilniusLatitude, string changedBy = "Urte") =>
+        new(latitude, VilniusLongitude, DateTime.Today.AddDays(3).AddHours(9), ScheduleTravelMode.Walk, changedBy);
+
+    private WebApplicationFactory<Program> WithRoutes() =>
+        _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<ITravelTimeEstimator, StraightLineTravelTimeEstimator>()));
 
     private static async Task<TestTrip> CreateTripWithActivitiesAsync(HttpClient client, CancellationToken ct)
     {
@@ -36,7 +46,7 @@ public class PlanIntegrationTests
     public async Task Generate_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await client.PostAsJsonAsync($"/api/Plan/{Guid.NewGuid()}/generate", Request(), ct);
 
@@ -45,18 +55,18 @@ public class PlanIntegrationTests
     }
 
     [Theory]
-    [InlineData(0)]
+    [InlineData(99)]
     [InlineData(-5)]
-    public async Task Generate_WithNonPositiveSpeed_ReturnsBadRequest(double speed)
+    public async Task Generate_WithInvalidTravelMode_ReturnsBadRequest(int mode)
     {
         var ct = TestContext.Current.CancellationToken;
         using var client = await _factory.CreateLoggedInClientAsync(ct);
         var trip = await client.CreateTripAsync(ct);
 
-        using var response = await client.PostAsJsonAsync($"/api/Plan/{trip.Id}/generate", Request(speed), ct);
+        using var response = await client.PostAsJsonAsync(
+            $"/api/Plan/{trip.Id}/generate", Request() with { TravelMode = (ScheduleTravelMode)mode }, ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Speed must be positive", await ErrorOf(response, ct));
     }
 
     [Fact]
@@ -70,14 +80,95 @@ public class PlanIntegrationTests
             $"/api/Plan/{trip.Id}/generate", Request(latitude: 95), ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Invalid start coordinates", await ErrorOf(response, ct));
+    }
+
+    [Fact]
+    public async Task Generate_WithoutTravelMode_ReturnsBadRequest()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
+        var request = Request();
+        using var response = await client.PostAsJsonAsync($"/api/Plan/{trip.Id}/generate",
+            new { request.StartLatitude, request.StartLongitude, request.StartTime, request.ChangedBy }, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Generate_RequiresTripMembership()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var member = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await CreateTripWithActivitiesAsync(member, ct);
+        var url = $"/api/Plan/{trip.Id}/generate";
+        using var anonymous = _factory.CreateClient();
+        using var outsider = await _factory.CreateLoggedInClientAsync(ct);
+
+        using var unauthenticated = await anonymous.PostAsJsonAsync(url, Request(), ct);
+        using var forbidden = await outsider.PostAsJsonAsync(url, Request(), ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task Generate_WhenActivityAddedDuringLookup_RejectsOutdatedPlan()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var member = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await member.CreateTripAsync(ct);
+        await member.AddActivityAsync(trip.Id, "Museum", 54.68, 25.29, ct);
+        await using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<ITravelTimeEstimator>(new ActivityAddingEstimator(member, trip.Id))));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = member.DefaultRequestHeaders.Authorization;
+
+        using var response = await client.PostAsJsonAsync($"/api/Plan/{trip.Id}/generate", Request(), ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Empty((await member.GetFromJsonAsync<JsonElement[]>($"/api/Plan/{trip.Id}", ct))!);
+    }
+
+    private sealed class ActivityAddingEstimator(HttpClient member, Guid tripId) : ITravelTimeEstimator
+    {
+        public async Task<TimeSpan> EstimateAsync(GeoLocation origin, GeoLocation destination,
+            ScheduleTravelMode travelMode, DateTime departureTime, TimeZoneInfo? timeZone = null,
+            CancellationToken cancellationToken = default)
+        {
+            await member.AddActivityAsync(tripId, "Park", 54.69, 25.28, cancellationToken);
+            return TimeSpan.FromMinutes(10);
+        }
+    }
+
+    [Fact]
+    public async Task Generate_WhenRoutesUnavailable_PreservesPreviousPlanAndHistory()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = WithRoutes();
+        using var client = await factory.CreateLoggedInClientAsync(ct);
+        var trip = await CreateTripWithActivitiesAsync(client, ct);
+        var url = $"/api/Plan/{trip.Id}";
+        using var generated = await client.PostAsJsonAsync($"{url}/generate", Request(), ct);
+        generated.EnsureSuccessStatusCode();
+        var plan = await client.GetStringAsync(url, ct);
+        var history = await client.GetStringAsync($"{url}/history", ct);
+
+        using var offline = _factory.CreateClient();
+        offline.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+        using var failed = await offline.PostAsJsonAsync($"{url}/generate", Request(), ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+        Assert.Equal(plan, await client.GetStringAsync(url, ct));
+        Assert.Equal(history, await client.GetStringAsync($"{url}/history", ct));
     }
 
     [Fact]
     public async Task Generate_WithActivities_ReturnsVisitsAndTheyCanBeFetchedAgain()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        await using var factory = WithRoutes();
+        using var client = await factory.CreateLoggedInClientAsync(ct);
         var trip = await CreateTripWithActivitiesAsync(client, ct);
 
         var generated = await client.PostAsJsonAsync($"/api/Plan/{trip.Id}/generate", Request(), ct);
@@ -118,7 +209,8 @@ public class PlanIntegrationTests
     public async Task History_AfterGeneratingAPlan_RecordsWhoChangedIt()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        await using var factory = WithRoutes();
+        using var client = await factory.CreateLoggedInClientAsync(ct);
         var trip = await CreateTripWithActivitiesAsync(client, ct);
         (await client.PostAsJsonAsync($"/api/Plan/{trip.Id}/generate", Request(changedBy: "Urte"), ct))
             .EnsureSuccessStatusCode();
@@ -158,7 +250,8 @@ public class PlanIntegrationTests
     public async Task Restore_ExistingVersion_CreatesANewVersionThatPointsBack()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        await using var factory = WithRoutes();
+        using var client = await factory.CreateLoggedInClientAsync(ct);
         var trip = await CreateTripWithActivitiesAsync(client, ct);
         (await client.PostAsJsonAsync($"/api/Plan/{trip.Id}/generate", Request(), ct)).EnsureSuccessStatusCode();
         var history = await client.GetFromJsonAsync<JsonElement[]>($"/api/Plan/{trip.Id}/history", ct);
