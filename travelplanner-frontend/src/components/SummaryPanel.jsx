@@ -1,3 +1,4 @@
+import { budgetStatusLabel } from '../budgetStatus';
 import { useEffect, useState } from 'react';
 import { readError } from '../apiError';
 
@@ -93,7 +94,7 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
                         <td><strong>{r.category}</strong></td>
                         <td>{eur(r.limit)}</td>
                         <td>{eur(r.actualSpent)}</td>
-                        <td><span className={`badge ${r.status.toLowerCase()}`}>{r.status}</span></td>
+                        <td><span className={`badge ${r.status.toLowerCase()}`}>{budgetStatusLabel(r)}</span></td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,3 +1,4 @@
+import { isAtLimit } from '../budgetStatus';
 export default function BudgetAlerts({ results, expenses = [] }) {
   if (!results) return null; // summary not loaded yet
 
@@ -27,7 +28,7 @@ export default function BudgetAlerts({ results, expenses = [] }) {
       level: r.status.toLowerCase(),
       text: r.status === 'Exceeded'
         ? `${r.category} is over its limit by €${(r.actualSpent - r.limit).toFixed(2)} (€${r.actualSpent.toFixed(2)} of €${r.limit.toFixed(2)}).`
-        : `${r.category} is close to its limit: €${r.actualSpent.toFixed(2)} of €${r.limit.toFixed(2)} used.`
+        : `${r.category} ${isAtLimit(r) ? "has reached" : "is close to"} its limit: €${r.actualSpent.toFixed(2)} of €${r.limit.toFixed(2)} used.`
     }));
 
   if (notices.length === 0) return null;
