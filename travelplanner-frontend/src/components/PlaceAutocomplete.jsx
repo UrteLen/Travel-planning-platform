@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readError } from '../apiError';
 
 async function getJson(url, signal) {
@@ -14,6 +14,9 @@ export default function PlaceAutocomplete({ apiBase, citiesOnly = false, include
   const [error, setError] = useState('');
 
   const [resolving, setResolving] = useState(false);
+  const placeRequest = useRef(null);
+  useEffect(() => () => placeRequest.current?.abort(), []);
+
   const resource = citiesOnly ? 'cities' : 'places';
   const query = value.trim();
 
@@ -41,12 +44,16 @@ export default function PlaceAutocomplete({ apiBase, citiesOnly = false, include
 
   async function choose(suggestion) {
     setTyping(false);
+    placeRequest.current?.abort();
+    const controller = new AbortController();
+    placeRequest.current = controller;
     setResolving(true);
     try {
       const params = new URLSearchParams({ sessionToken });
       if (includeHours) params.set('includeHours', 'true');
       const location = await getJson(
-        `${apiBase}/recommendations/${resource}/${encodeURIComponent(suggestion.placeId)}?${params}`);
+        `${apiBase}/recommendations/${resource}/${encodeURIComponent(suggestion.placeId)}?${params}`, controller.signal);
+      if (controller.signal.aborted) return;
       if (!Number.isFinite(location.latitude) || Math.abs(location.latitude) > 90 ||
           !Number.isFinite(location.longitude) || Math.abs(location.longitude) > 180) {
         throw new Error('Location unavailable. Choose another suggestion.');
@@ -54,10 +61,13 @@ export default function PlaceAutocomplete({ apiBase, citiesOnly = false, include
       setError('');
       onSelect({ ...location, name: suggestion.description });
     } catch (err) {
-      setError(err.message);
+      if (!controller.signal.aborted) setError(err.message);
     } finally {
-      setResolving(false);
-      setSessionToken(crypto.randomUUID());
+      if (!controller.signal.aborted) {
+        placeRequest.current = null;
+        setResolving(false);
+        setSessionToken(crypto.randomUUID());
+      }
     }
   }
 
