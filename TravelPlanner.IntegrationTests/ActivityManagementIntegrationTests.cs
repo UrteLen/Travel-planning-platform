@@ -8,9 +8,20 @@ using TravelPlanner.Requests;
 namespace TravelPlanner.IntegrationTests;
 
 [Collection("Api")]
-public class ActivityEditingIntegrationTests(ApiFactory factory)
+public class ActivityManagementIntegrationTests(ApiFactory factory)
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task AddActivity_RejectsOverlappingWeeklyHours()
+    {
+        using var client = await factory.CreateLoggedInClientAsync(Token);
+        var trip = await client.CreateTripAsync(Token);
+        var request = new AddActivityRequest("Museum", "Activities", 54, 25, 1,
+            WeeklyHours: [new(1, 540, 720), new(1, 700, 1020)]);
+        using var response = await client.PostAsJsonAsync($"/api/trips/{trip.Id}/activities", request, Token);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 
     [Fact]
     public async Task MemberCanEditActivityAndDeleteItsCalendarEntries()
