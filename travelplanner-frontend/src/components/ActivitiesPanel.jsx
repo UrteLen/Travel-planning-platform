@@ -111,6 +111,7 @@ export default function ActivitiesPanel({
   const [loading, setLoading] = useState(true);
   const [busyVote, setBusyVote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importFile, setImportFile] = useState(null);
   const importInput = useRef(null);
@@ -521,24 +522,27 @@ export default function ActivitiesPanel({
           </button>
         )}
 
-        <details className="ap-import-section">
-          <summary>Import from JSON</summary>
-          <form onSubmit={importActivities} className="ap-import-form" aria-label="Import activities">
-            <label htmlFor="activity-import-file">Import Activities from JSON</label>
-            <p id="activity-import-help" className="text-muted">
-              Choose a JSON file containing a list of activities. Imported activities are added to this trip.
-            </p>
-            <div className="ap-import-controls">
-              <input id="activity-import-file" ref={importInput} type="file" accept=".json,application/json"
-                     aria-describedby="activity-import-help" disabled={importing} required
-                     onChange={event => setImportFile(event.target.files?.[0] ?? null)} />
-              <button type="submit" className="btn-secondary" disabled={importing || !importFile || !tripId}>
-                {importing ? 'Importing...' : 'Import Activities'}
-              </button>
-            </div>
-          </form>
-        </details>
+        <button type="button" className="ap-import-toggle" aria-expanded={importOpen}
+                aria-controls="activity-import" onClick={() => setImportOpen(open => !open)}>
+          <span aria-hidden="true">{importOpen ? '▼' : '▶'}</span> Import from JSON
+        </button>
       </div>
+
+      <form id="activity-import" hidden={!importOpen} onSubmit={importActivities}
+            className="ap-import-form" aria-label="Import activities">
+        <label htmlFor="activity-import-file">Import Activities from JSON</label>
+        <p id="activity-import-help" className="text-muted">
+          Choose a JSON file containing a list of activities. Imported activities are added to this trip.
+        </p>
+        <div className="ap-import-controls">
+          <input id="activity-import-file" ref={importInput} type="file" accept=".json,application/json"
+                 aria-describedby="activity-import-help" disabled={importing} required
+                 onChange={event => setImportFile(event.target.files?.[0] ?? null)} />
+          <button type="submit" className="btn-secondary" disabled={importing || !importFile || !tripId}>
+            {importing ? 'Importing...' : 'Import Activities'}
+          </button>
+        </div>
+      </form>
 
       <h3>Suggested Activities ({activities.length})</h3>
       <div className="ap-filter-row">
