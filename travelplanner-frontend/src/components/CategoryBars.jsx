@@ -1,10 +1,5 @@
+import { budgetStatusLabel } from '../budgetStatus';
 const eur = value => `€${Number(value || 0).toFixed(2)}`;
-
-const LABELS = {
-  ok: 'On track',
-  warning: 'Near limit',
-  exceeded: 'Over limit'
-};
 
 export default function CategoryBars({ results }) {
   if (!results || results.length === 0) return null;
@@ -12,9 +7,7 @@ export default function CategoryBars({ results }) {
   return (
     <div className="bars">
       {results.map(r => {
-        const reported = String(r.status || '').toLowerCase();
-        // The server decides the status (Warning from 90% of the limit); an unknown value is shown as ok.
-        const status = reported in LABELS ? reported : 'ok';
+        const status = r.status?.toLowerCase() || 'ok';
         const ratio = r.limit > 0 ? r.actualSpent / r.limit : (r.actualSpent > 0 ? 1 : 0);
         const percent = Math.max(0, Math.min(100, Math.round(ratio * 100)));
         return (
@@ -22,7 +15,7 @@ export default function CategoryBars({ results }) {
             <div className="bar-head">
               <span>{r.category}</span>
               <span>
-                <span className={`badge ${status}`}>{LABELS[status]}</span>{' '}
+                <span className={`badge ${status}`}>{budgetStatusLabel(r)}</span>{' '}
                 <span className={`bar-amount ${status}`}>{eur(r.actualSpent)} / {eur(r.limit)}</span>
               </span>
             </div>
