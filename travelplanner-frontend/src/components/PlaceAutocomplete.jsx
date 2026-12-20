@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { readError } from '../apiError';
 
-async function getJson(url) {
-  const res = await fetch(url);
+async function getJson(url, signal) {
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(await readError(res));
   return res.json();
 }
@@ -19,16 +19,16 @@ export default function PlaceAutocomplete({ apiBase, citiesOnly = false, include
 
   useEffect(() => {
     if (!typing || query.length < 2) return undefined;
-    let cancelled = false;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ text: query, sessionToken });
-      getJson(`${apiBase}/recommendations/${resource}?${params}`)
-        .then(items => { if (!cancelled) setSuggestionState({ query, items }); })
-        .catch(err => { if (!cancelled) setError(err.message); });
+      getJson(`${apiBase}/recommendations/${resource}?${params}`, controller.signal)
+        .then(items => { if (!controller.signal.aborted) setSuggestionState({ query, items }); })
+        .catch(err => { if (!controller.signal.aborted) setError(err.message); });
     }, 300);
     return () => {
-      cancelled = true;
       clearTimeout(timer);
+      controller.abort();
     };
   }, [apiBase, resource, typing, query, sessionToken]);
 
