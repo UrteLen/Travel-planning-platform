@@ -18,6 +18,18 @@ const RATING_OPTIONS = [
   { value: '4.5', label: '4.5 and up' }
 ];
 
+const SORT_OPTIONS = [
+  { value: 'reviews', label: 'Most reviewed' },
+  { value: 'rating', label: 'Top rated' }
+];
+
+function sortPlaces(places, sort) {
+  if (sort === 'reviews') {
+    return [...places].sort((a, b) => (b.ratingCount ?? 0) - (a.ratingCount ?? 0) || (b.rating ?? 0) - (a.rating ?? 0));
+  }
+  return places;
+}
+
 function startingCity(trip) {
   if (trip.destinationLatitude == null || trip.destinationLongitude == null) return null;
   return { name: trip.destination, latitude: trip.destinationLatitude, longitude: trip.destinationLongitude };
@@ -28,8 +40,7 @@ export default function RecommendationsPanel({ apiBase, trip }) {
   const [city, setCity] = useState(() => startingCity(trip));
   const [category, setCategory] = useState('Food');
   const [minRating, setMinRating] = useState('');
-  // Results are kept only in this page's memory (lost on refresh), so switching back to a
-  // category that was already loaded does not call Google again.
+  const [sort, setSort] = useState('reviews');
   const [loaded, setLoaded] = useState({});
   const [failure, setFailure] = useState({ key: null, message: '' });
   const [shown, setShown] = useState({ key: null, count: PAGE_SIZE });
@@ -59,11 +70,13 @@ export default function RecommendationsPanel({ apiBase, trip }) {
 
   const minRatingValue = minRating ? Number(minRating) : 0;
   const places = hasEntry
-    ? entry.filter(place => !minRating || (place.rating != null && place.rating >= minRatingValue))
-    : [];
+  ? sortPlaces(
+      entry.filter(place => !minRating || (place.rating != null && place.rating >= minRatingValue)),
+      sort)
+  : [];
   const failed = loadKey !== null && !hasEntry && failure.key === loadKey;
   const loading = loadKey !== null && !hasEntry && !failed;
-  const viewKey = `${loadKey}|${minRating}`;
+  const viewKey = `${loadKey}|${minRating}|${sort}`;
   const visibleCount = shown.key === viewKey ? shown.count : PAGE_SIZE;
   const visiblePlaces = places.slice(0, visibleCount);
 
@@ -89,6 +102,13 @@ export default function RecommendationsPanel({ apiBase, trip }) {
         <label className="form-field">Minimum rating
           <select value={minRating} onChange={e => setMinRating(e.target.value)}>
             {RATING_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="form-field">Sort by
+          <select value={sort} onChange={e => setSort(e.target.value)}>
+            {SORT_OPTIONS.map(option => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>

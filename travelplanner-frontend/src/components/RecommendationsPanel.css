@@ -38,5 +38,5 @@
 .rec-source { margin-top: 18px; }
 
 @media (max-width: 640px) {
-  .rec-filters { grid-template-columns: 1fr; }
+  .rec-filters { grid-template-columns: 2fr 1fr; }
 }
