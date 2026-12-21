@@ -29,10 +29,9 @@ public class GooglePlacesClientTests
         return new GooglePlacesClient(new HttpClient(_handler), configuration);
     }
 
-    private static string PlaceWithPeriods(string periods) => $$"""
-        {"id":"p1","displayName":{"text":"Park"},"location":{"latitude":54,"longitude":25},
-         "regularOpeningHours":{"periods":{{periods}}}}
-        """;
+    private static string PlaceWithPeriods(string periods) =>
+        """{"id":"p1","displayName":{"text":"Park"},"location":{"latitude":54,"longitude":25},"regularOpeningHours":{"periods":"""
+        + periods + "}}";
 
     [Theory]
     [InlineData(true)]
