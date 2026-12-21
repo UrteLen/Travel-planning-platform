@@ -29,6 +29,10 @@ public class GooglePlacesClientTests
         return new GooglePlacesClient(new HttpClient(_handler), configuration);
     }
 
+    private static string PlaceWithPeriods(string periods) =>
+        """{"id":"p1","displayName":{"text":"Park"},"location":{"latitude":54,"longitude":25},"regularOpeningHours":{"periods":"""
+        + periods + "}}";
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -53,6 +57,23 @@ public class GooglePlacesClientTests
     }
 
     [Fact]
+    public async Task AutocompletePlacesAsync_WhenThereAreNoUsableSuggestions_ReturnsEmpty()
+    {
+        _handler.Json = """
+            {"suggestions":[
+              {"placePrediction":{"placeId":"p2"}},
+              {"placePrediction":{"placeId":"p3","text":{}}}
+            ]}
+            """;
+
+        Assert.Empty(await CreateClient().AutocompletePlacesAsync("vil", null, false, Token));
+
+        _handler.Json = "{}";
+
+        Assert.Empty(await CreateClient().AutocompletePlacesAsync("vil", null, false, Token));
+    }
+
+    [Fact]
     public async Task GetPlaceLocationAsync_ReturnsNameAndCoordinates()
     {
         _handler.Json = """
@@ -70,12 +91,36 @@ public class GooglePlacesClientTests
     }
 
     [Fact]
+    public async Task GetPlaceLocationAsync_SendsTheEscapedSessionTokenInTheQuery()
+    {
+        _handler.Json = """{"id":"p 1","displayName":{"text":"Vilnius"},"location":{"latitude":54,"longitude":25}}""";
+
+        await CreateClient().GetPlaceLocationAsync("p 1", "tok en", Token);
+
+        Assert.Equal("?sessionToken=tok%20en", _handler.Uri!.Query);
+        Assert.EndsWith("places/p%201", _handler.Uri.AbsolutePath);
+    }
+
+    [Fact]
     public async Task GetPlaceLocationAsync_WhenGoogleReturns404_ThrowsPlaceNotFoundException()
     {
         _handler.Status = HttpStatusCode.NotFound;
 
         await Assert.ThrowsAsync<PlaceNotFoundException>(() =>
             CreateClient().GetPlaceLocationAsync("missing", null, Token));
+    }
+
+    [Theory]
+    [InlineData("""{"displayName":{"text":"X"},"location":{"latitude":1,"longitude":2}}""")]
+    [InlineData("""{"id":"p1","location":{"latitude":1,"longitude":2}}""")]
+    [InlineData("""{"id":"p1","displayName":{},"location":{"latitude":1,"longitude":2}}""")]
+    [InlineData("""{"id":"p1","displayName":{"text":"X"}}""")]
+    public async Task GetPlaceLocationAsync_WhenGoogleReturnsAnIncompletePlace_ThrowsPlaceNotFoundException(string json)
+    {
+        _handler.Json = json;
+
+        await Assert.ThrowsAsync<PlaceNotFoundException>(() =>
+            CreateClient().GetPlaceLocationAsync("p1", null, Token));
     }
 
     [Fact]
@@ -162,6 +207,39 @@ public class GooglePlacesClientTests
     }
 
     [Fact]
+    public async Task AnyCall_WhenGoogleReturnsAnEmptyBody_ThrowsPlacesProviderException()
+    {
+        _handler.Json = "null";
+
+        var ex = await Assert.ThrowsAsync<PlacesProviderException>(() =>
+            CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, Token));
+
+        Assert.Contains("empty answer", ex.Message);
+    }
+
+    [Fact]
+    public async Task AnyCall_WhenGoogleTimesOut_ThrowsPlacesProviderException()
+    {
+        _handler.ThrowOnSend = new TaskCanceledException("timeout");
+
+        var ex = await Assert.ThrowsAsync<PlacesProviderException>(() =>
+            CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, Token));
+
+        Assert.Contains("did not answer in time", ex.Message);
+    }
+
+    [Fact]
+    public async Task AnyCall_WhenTheCallerCancels_DoesNotReportAProviderError()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        _handler.ThrowOnSend = new TaskCanceledException();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            CreateClient().SearchPlacesAsync("hotels", 54.68, 25.28, 10_000, cts.Token));
+    }
+
+    [Fact]
     public async Task GetPlaceLocationAsync_EmptyPeriodsMeanClosedAllWeek()
     {
         _handler.Json = """
@@ -179,6 +257,16 @@ public class GooglePlacesClientTests
         _handler.Json = """
             {"id":"p1","displayName":{"text":"Cafe"},"location":{"latitude":54,"longitude":25},"regularOpeningHours":{}}
             """;
+
+        var place = await CreateClient().GetPlaceLocationAsync("p1", null, Token, includeHours: true);
+
+        Assert.Null(place.WeeklyHours);
+    }
+
+    [Fact]
+    public async Task GetPlaceLocationAsync_WhenThereIsNoOpeningHoursObject_ReturnsNullHours()
+    {
+        _handler.Json = """{"id":"p1","displayName":{"text":"Park"},"location":{"latitude":54,"longitude":25}}""";
 
         var place = await CreateClient().GetPlaceLocationAsync("p1", null, Token, includeHours: true);
 
@@ -217,6 +305,41 @@ public class GooglePlacesClientTests
         Assert.True(hours.CanVisit(new DateTime(2026, 12, 19), TimeSpan.FromDays(8)));
     }
 
+    [Theory]
+    [InlineData("""[{"close":{"day":1,"hour":18,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":7,"hour":9,"minute":0},"close":{"day":1,"hour":18,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":-1,"hour":9,"minute":0},"close":{"day":1,"hour":18,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":1,"hour":24,"minute":0},"close":{"day":1,"hour":18,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":1,"hour":-1,"minute":0},"close":{"day":1,"hour":18,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":1,"hour":9,"minute":60},"close":{"day":1,"hour":18,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":1,"hour":9,"minute":-1},"close":{"day":1,"hour":18,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":1,"hour":9,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":0,"hour":0,"minute":0}},{"open":{"day":1,"hour":9,"minute":0},"close":{"day":1,"hour":18,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":1,"hour":9,"minute":0},"close":{"day":1,"hour":25,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":1,"hour":9,"minute":0},"close":{"day":1,"hour":9,"minute":0}}]""")]
+    [InlineData("""[{"open":{"day":1,"hour":10,"minute":0},"close":{"day":1,"hour":9,"minute":0}}]""")]
+    public async Task GetPlaceLocationAsync_WhenThePeriodsAreInvalid_ReturnsNullHours(string periods)
+    {
+        _handler.Json = PlaceWithPeriods(periods);
+
+        var place = await CreateClient().GetPlaceLocationAsync("p1", null, Token, includeHours: true);
+
+        Assert.Null(place.WeeklyHours);
+    }
+
+    [Fact]
+    public async Task GetPlaceLocationAsync_WhenAPeriodEndsExactlyAtMidnight_DoesNotAddAnEmptyNextDay()
+    {
+        _handler.Json = PlaceWithPeriods("""[{"open":{"day":1,"hour":10,"minute":0},"close":{"day":2,"hour":0,"minute":0}}]""");
+
+        var place = await CreateClient().GetPlaceLocationAsync("p1", null, Token, includeHours: true);
+
+        var period = Assert.Single(place.WeeklyHours!);
+        Assert.Equal(1, period.Day);
+        Assert.Equal(600, period.StartMinute);
+        Assert.Equal(1440, period.EndMinute);
+    }
+
     private sealed class StubHandler : HttpMessageHandler
     {
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
@@ -227,12 +350,14 @@ public class GooglePlacesClientTests
         public string? Body { get; private set; }
         public string? ApiKey { get; private set; }
         public string? FieldMask { get; private set; }
+        public Uri? Uri { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             Calls++;
+            Uri = request.RequestUri;
             Body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             ApiKey = request.Headers.TryGetValues("X-Goog-Api-Key", out var key) ? key.FirstOrDefault() : null;
             FieldMask = request.Headers.TryGetValues("X-Goog-FieldMask", out var mask) ? mask.FirstOrDefault() : null;
