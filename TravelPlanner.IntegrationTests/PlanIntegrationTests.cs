@@ -118,6 +118,64 @@ public class PlanIntegrationTests
         Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
     }
 
+    [Theory]
+    [InlineData(-1, 23, 59)]
+    [InlineData(2, 0, 0)]
+    public async Task Generate_OutsideTripDates_ReturnsBadRequest(int day, int hour, int minute)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
+        var start = Request().StartTime.Date.AddDays(day).AddHours(hour).AddMinutes(minute);
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/Plan/{trip.Id}/generate", Request() with { StartTime = start }, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("The route must start within the trip dates.", await ErrorOf(response, ct));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 23)]
+    public async Task Generate_OnFirstOrLastDay_AcceptsOneHourVisit(int day, int hour)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
+        await client.AddActivityAsync(trip.Id, "Museum", VilniusLatitude, VilniusLongitude, ct);
+        var start = Request().StartTime.Date.AddDays(day).AddHours(hour);
+
+        using var response = await client.PostAsJsonAsync(
+            $"/api/Plan/{trip.Id}/generate", Request() with { StartTime = start }, ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Single((await response.Content.ReadFromJsonAsync<JsonElement[]>(ct))!);
+    }
+
+    [Fact]
+    public async Task Generate_WhenLastVisitEndsAfterTrip_ReturnsBadRequestAndPreservesPlanAndHistory()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
+        await client.AddActivityAsync(trip.Id, "Museum", VilniusLatitude, VilniusLongitude, ct);
+        var url = $"/api/Plan/{trip.Id}";
+        using var generated = await client.PostAsJsonAsync($"{url}/generate", Request(), ct);
+        generated.EnsureSuccessStatusCode();
+        var plan = await client.GetStringAsync(url, ct);
+        var history = await client.GetStringAsync($"{url}/history", ct);
+        var start = Request().StartTime.Date.AddDays(1).AddHours(23).AddMinutes(1);
+
+        using var response = await client.PostAsJsonAsync(
+            $"{url}/generate", Request() with { StartTime = start }, ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("The route ends after the trip. Choose an earlier start time.", await ErrorOf(response, ct));
+        Assert.Equal(plan, await client.GetStringAsync(url, ct));
+        Assert.Equal(history, await client.GetStringAsync($"{url}/history", ct));
+    }
+
     [Fact]
     public async Task Generate_WhenActivityAddedDuringLookup_RejectsOutdatedPlan()
     {

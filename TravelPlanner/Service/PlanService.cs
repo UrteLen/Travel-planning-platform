@@ -37,6 +37,11 @@ public class PlanService
             return null;
         }
 
+        if (request.StartTime.Date < snapshot.StartDate.Date || request.StartTime.Date > snapshot.EndDate.Date)
+        {
+            throw new RouteOutsideTripDatesException("The route must start within the trip dates.");
+        }
+
         var start = new GeoLocation(request.StartLatitude, request.StartLongitude);
         var plan = await _dayPlanningService.DayPlanAsync(
             snapshot.Activities.Select(ToPlace),
@@ -47,6 +52,11 @@ public class PlanService
             cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        if (plan.Count > 0 && plan[^1].DepartureTime > snapshot.EndDate.Date.AddDays(1))
+        {
+            throw new RouteOutsideTripDatesException("The route ends after the trip. Choose an earlier start time.");
+        }
+
         var trip = await _tripService.FindTripByIdForUpdateAsync(tripId);
         if (trip is null)
         {
@@ -88,7 +98,9 @@ public class PlanService
             activity.Id, activity.Name, activity.Location, activity.Duration,
             activity.OpeningTime, activity.ClosingTime, activity.WeeklyHours);
 
-        return snapshot.DestinationLatitude == current.DestinationLatitude
+        return snapshot.StartDate.Date == current.StartDate.Date
+            && snapshot.EndDate.Date == current.EndDate.Date
+            && snapshot.DestinationLatitude == current.DestinationLatitude
             && snapshot.DestinationLongitude == current.DestinationLongitude
             && snapshot.Activities.OrderBy(a => a.Id).Select(routeInputs)
                 .SequenceEqual(current.Activities.OrderBy(a => a.Id).Select(routeInputs));
