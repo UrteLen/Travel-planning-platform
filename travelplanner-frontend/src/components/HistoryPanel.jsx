@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 import { readError } from '../apiError';
 
 export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, getSession }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [pendingRestore, setPendingRestore] = useState(null);
   const [busyVersion, setBusyVersion] = useState(null);
   const [message, setMessage] = useState('');
 
@@ -29,10 +31,7 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
   }, [load]);
 
   async function restore(versionNumber) {
-    const ok = window.confirm(
-      `Restore version ${versionNumber}? This creates a new version, so no history is deleted.`
-    );
-    if (!ok) return;
+    setPendingRestore(null);
     const session = getSession ? getSession() : undefined;
     setBusyVersion(versionNumber);
     try {
@@ -54,6 +53,14 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
 
   return (
     <div>
+      {pendingRestore !== null && (
+        <ConfirmDialog fromPointer={pendingRestore.fromPointer}
+                       title="Restore version?" confirmLabel="Restore version"
+                       onCancel={() => setPendingRestore(null)}
+                       onConfirm={() => restore(pendingRestore.versionNumber)}>
+          Restore version {pendingRestore.versionNumber}? This creates a new version and keeps all previous versions.
+        </ConfirmDialog>
+      )}
       <h2>Version history</h2>
       <p className="text-muted">
         A version is saved whenever a plan is generated, an expense is added or category limits are saved.
@@ -88,7 +95,7 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
                   type="button"
                   className="btn-outline"
                   disabled={busyVersion !== null}
-                  onClick={() => restore(v.versionNumber)}
+                  onClick={event => setPendingRestore({ versionNumber: v.versionNumber, fromPointer: event.detail > 0 })}
                 >
                   {busyVersion === v.versionNumber ? 'Going back...' : 'Go back to this'}
                 </button>

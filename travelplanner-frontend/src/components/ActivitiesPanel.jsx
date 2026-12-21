@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 import { API_BASE } from '../apiConfig';
 import './ActivitiesPanel.css';
 import WeeklyHours from './WeeklyHours';
@@ -110,6 +111,7 @@ export default function ActivitiesPanel({
   const latestLoadId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [busyVote, setBusyVote] = useState('');
+  const [pendingDelete, setPendingDelete] = useState(null);
   const [saving, setSaving] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -219,8 +221,7 @@ export default function ActivitiesPanel({
   }
 
   async function deleteActivity(activity) {
-    if (!window.confirm(`Delete “${activity.name}” from this trip? This also deletes its votes and all its calendar entries. This cannot be undone.`)) return;
-
+    setPendingDelete(null);
     setSaving(true);
     setError('');
     setMessage('');
@@ -402,6 +403,15 @@ export default function ActivitiesPanel({
 
   return (
       <section className="ap-shell" aria-label="Activities and voting">
+        {pendingDelete && (
+          <ConfirmDialog fromPointer={pendingDelete.fromPointer}
+                         title="Delete activity?" confirmLabel="Delete activity" danger
+                         onCancel={() => setPendingDelete(null)}
+                         onConfirm={() => deleteActivity(pendingDelete.activity)}>
+            Delete “{pendingDelete.activity.name}” from this trip? This will also remove its votes and calendar entries. This action cannot be undone.
+          </ConfirmDialog>
+        )}
+
         {error && <div className="error-banner" role="alert">{error}</div>}
       {message && (
         <p className="text-muted" role="status">
@@ -607,7 +617,7 @@ export default function ActivitiesPanel({
                   <button type="button" className="btn-secondary" disabled={saving || scheduling || !!form}
                           onClick={() => editActivity(activity)}>Edit</button>
                   <button type="button" className="btn-secondary btn-danger" disabled={saving || scheduling || !!form}
-                          onClick={() => deleteActivity(activity)}>Delete</button>
+                          onClick={event => setPendingDelete({ activity, fromPointer: event.detail > 0 })}>Delete</button>
                   <button type="button" className="btn-primary ap-schedule-toggle"
                           disabled={scheduling || saving || !!form?.id}
                           onClick={() => { setScheduleError(''); setScheduleSource('list'); setScheduleId(id => scheduleSource === 'list' && id === activity.id ? '' : activity.id); }}>
