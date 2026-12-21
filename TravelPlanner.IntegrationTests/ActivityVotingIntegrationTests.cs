@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using TravelPlanner.Enums;
 using TravelPlanner.Requests;
 using TravelPlanner.Responses;
+using System.Net;
 
 namespace TravelPlanner.IntegrationTests;
 
@@ -140,5 +141,21 @@ public class ActivityVotingIntegrationTests
         Assert.NotNull(auth);
 
         return auth.Token;
+    }
+
+    [Fact]
+    public async Task Vote_ForAnotherUsersParticipant_ReturnsNotFound()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var organizer = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await organizer.CreateTripAsync(ct);
+        using var outsider = await _factory.CreateLoggedInClientAsync(ct);
+
+        using var response = await outsider.PutAsJsonAsync(
+            $"/api/trips/{trip.Id}/activities/{Guid.NewGuid()}/votes/{trip.OrganizerId}",
+            new VoteRequest(VoteType.Upvote),
+            ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 }

@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TravelPlanner.Filters;
 using TravelPlanner.Requests;
 using TravelPlanner.Service;
 
@@ -15,6 +17,8 @@ public class VotingController : ControllerBase
         _activityManagementService = activityManagementService;
     }
 
+    [Authorize]
+    [TypeFilter(typeof(VotingParticipantOwnerFilter))]
     [HttpPut("{participantId}")]
     public async Task<IActionResult> VoteAsync(
         Guid tripId,
@@ -64,6 +68,8 @@ public class VotingController : ControllerBase
         return Ok(results);
     }
 
+    [Authorize]
+    [TypeFilter(typeof(VotingParticipantOwnerFilter))]
     [HttpDelete("{participantId}")]
     public async Task<IActionResult> RemoveVoteAsync(
         Guid tripId,
