@@ -10,6 +10,10 @@ namespace TravelPlanner.UnitTests;
 
 public class GoogleRoutesClientTests
 {
+    private static readonly GeoLocation From = new(54.6872, 25.2797);
+    private static readonly GeoLocation To = new(54.7, 25.3);
+    private static readonly DateTime Departure = new(2026, 12, 17, 12, 0, 0);
+
     [Theory]
     [InlineData(ScheduleTravelMode.Walk, "WALK")]
     [InlineData(ScheduleTravelMode.Drive, "DRIVE")]
@@ -83,6 +87,102 @@ public class GoogleRoutesClientTests
             ScheduleTravelMode.Drive,
             new DateTime(2026, 12, 17),
             cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Constructor_WhenTheApiKeyIsBlank_Throws(string apiKey)
+    {
+        using var httpClient = new HttpClient();
+
+        Assert.ThrowsAny<ArgumentException>(() => new GoogleRoutesClient(httpClient, apiKey));
+    }
+
+    [Fact]
+    public async Task EstimateAsync_WhenOriginAndDestinationAreTheSame_ReturnsZeroWithoutCallingGoogle()
+    {
+        var calls = 0;
+        using var httpClient = new HttpClient(new RoutesHandler((_, _) =>
+        {
+            calls++;
+            return Task.FromResult(CreateResponse("{}"));
+        }));
+        ITravelTimeEstimator estimator = new GoogleRoutesClient(httpClient, "test-key");
+
+        var duration = await estimator.EstimateAsync(
+            From, From, ScheduleTravelMode.Walk, Departure, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TimeSpan.Zero, duration);
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task GetDurationAsync_WhenTransitHasNoTimeZone_Throws()
+    {
+        using var httpClient = new HttpClient(new RoutesHandler((_, _) => Task.FromResult(CreateResponse("{}"))));
+        var client = new GoogleRoutesClient(httpClient, "test-key");
+
+        await Assert.ThrowsAsync<ArgumentException>(() => client.GetDurationAsync(
+            From, To, ScheduleTravelMode.Transit, Departure, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task GetDurationAsync_WhenTheTravelModeIsUnknown_Throws()
+    {
+        using var httpClient = new HttpClient(new RoutesHandler((_, _) => Task.FromResult(CreateResponse("{}"))));
+        var client = new GoogleRoutesClient(httpClient, "test-key");
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => client.GetDurationAsync(
+            From, To, (ScheduleTravelMode)99, Departure, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("""{"routes":[{}]}""")]
+    [InlineData("""{"routes":[{"duration":"abcs"}]}""")]
+    [InlineData("""{"routes":[{"duration":"-5s"}]}""")]
+    [InlineData("""{"routes":[{"duration":"99999999999999999999s"}]}""")]
+    public async Task GetDurationAsync_WhenTheAnswerIsMalformed_Throws(string responseBody)
+    {
+        using var httpClient = new HttpClient(new RoutesHandler((_, _) => Task.FromResult(CreateResponse(responseBody))));
+        var client = new GoogleRoutesClient(httpClient, "test-key");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => client.GetDurationAsync(
+            From, To, ScheduleTravelMode.Walk, Departure, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task EstimateAsync_WhenTheAnswerIsNotJson_ReportsUnavailableTravelTime()
+    {
+        using var httpClient = new HttpClient(new RoutesHandler((_, _) => Task.FromResult(CreateResponse("not json"))));
+        ITravelTimeEstimator estimator = new GoogleRoutesClient(httpClient, "test-key");
+
+        await Assert.ThrowsAsync<TravelTimeUnavailableException>(() => estimator.EstimateAsync(
+            From, To, ScheduleTravelMode.Walk, Departure, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task EstimateAsync_WhenGoogleTimesOut_ReportsUnavailableTravelTime()
+    {
+        using var httpClient = new HttpClient(new RoutesHandler((_, _) => throw new TaskCanceledException("timeout")));
+        ITravelTimeEstimator estimator = new GoogleRoutesClient(httpClient, "test-key");
+
+        await Assert.ThrowsAsync<TravelTimeUnavailableException>(() => estimator.EstimateAsync(
+            From, To, ScheduleTravelMode.Walk, Departure, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task EstimateAsync_WhenTheCallerCancels_DoesNotReportUnavailableTravelTime()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        using var httpClient = new HttpClient(new RoutesHandler((_, ct) => Task.FromCanceled<HttpResponseMessage>(ct)));
+        ITravelTimeEstimator estimator = new GoogleRoutesClient(httpClient, "test-key");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => estimator.EstimateAsync(
+            From, To, ScheduleTravelMode.Walk, Departure, cancellationToken: cts.Token));
     }
 
     private static void AssertCoordinates(JsonElement waypoint, GeoLocation expected)
