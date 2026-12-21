@@ -2,6 +2,8 @@ using TravelPlanner.Extensions;
 using TravelPlanner.Enums;
 using TravelPlanner.Models;
 using TravelPlanner.Responses;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace TravelPlanner.Service;
 
@@ -9,13 +11,19 @@ public class BudgetService : IBudgetService
 {
     private readonly ITripService _tripService;
     private readonly ITripVersionService _versionService;
+    private readonly TravelPlannerMetrics? _metrics;
+    private readonly ILogger<BudgetService> _logger;
 
     public BudgetService(
         ITripService tripService,
-        ITripVersionService versionService)
+        ITripVersionService versionService,
+        TravelPlannerMetrics? metrics = null,
+        ILogger<BudgetService>? logger = null)
     {
         _tripService = tripService;
         _versionService = versionService;
+        _metrics = metrics;
+        _logger = logger ?? NullLogger<BudgetService>.Instance;
     }
 
     public async Task<(bool TripFound, string? ValidationError)> SetLimitsAsync(
@@ -90,12 +98,20 @@ public class BudgetService : IBudgetService
             var participant = trip.Participants.FindById(participantId);
             if (participant is null)
             {
+                _logger.LogWarning(
+                    "Expense rejected: participant {ParticipantId} is not part of trip {TripId}",
+                    participantId, trip.Id);
                 return "Participant not found";
             }
 
             trip.Budget.Expenses.Add(new ExpenseEntry(amount, parsedCategory, DateTime.UtcNow, participant));
             await _versionService.SaveVersionAsync(trip.Id, trip.Budget, trip.Plan, trip.Activities, participant.Name);
             await _tripService.SaveChangesAsync();
+
+            _metrics?.ExpenseAdded(parsedCategory);
+            _logger.LogInformation(
+                "Expense of {Amount} added to trip {TripId} in category {Category}",
+                amount, trip.Id, parsedCategory);
             return null;
         }
         finally
