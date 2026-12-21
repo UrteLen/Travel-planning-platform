@@ -58,6 +58,8 @@ public class PlanServiceTests
         var trip = new Trip
         {
             Id = TripId,
+            StartDate = Start.Date,
+            EndDate = Start.Date.AddDays(1),
             Name = "Rome",
             InviteCode = "ABC123",
             DestinationLatitude = 41.9,
@@ -96,6 +98,61 @@ public class PlanServiceTests
 
         Assert.Null(plan);
         await _trips.DidNotReceiveWithAnyArgs().FindTripByIdForUpdateAsync(default);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(2)]
+    public async Task GeneratePlanAsync_OutsideTripDates_RejectsBeforeRouting(int day)
+    {
+        Returns(BuildTrip(), BuildTrip());
+        var request = _request with { StartTime = Start.AddDays(day) };
+
+        await Assert.ThrowsAsync<RouteOutsideTripDatesException>(
+            () => _service.GeneratePlanAsync(TripId, _userId, request, Token));
+
+        Assert.Empty(_seenPlaces);
+        await AssertNothingSavedAsync();
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(1, 22, 45)]
+    public async Task GeneratePlanAsync_OnBoundaryDates_AllowsVisitEndingByMidnight(int day, int hour, int minute)
+    {
+        Returns(BuildTrip(), BuildTrip());
+        var request = _request with { StartTime = Start.Date.AddDays(day).AddHours(hour).AddMinutes(minute) };
+
+        var plan = await _service.GeneratePlanAsync(TripId, _userId, request, Token);
+
+        Assert.Equal(request.StartTime.AddMinutes(75), Assert.Single(plan!).DepartureTime);
+    }
+
+    [Fact]
+    public async Task GeneratePlanAsync_WhenTravelTimePushesVisitPastMidnight_RejectsWithoutSaving()
+    {
+        var trip = BuildTrip();
+        Returns(trip, BuildTrip());
+        var request = _request with { StartTime = trip.EndDate.AddHours(22).AddMinutes(46) };
+
+        await Assert.ThrowsAsync<RouteOutsideTripDatesException>(
+            () => _service.GeneratePlanAsync(TripId, _userId, request, Token));
+
+        await _trips.DidNotReceiveWithAnyArgs().FindTripByIdForUpdateAsync(default);
+        await AssertNothingSavedAsync();
+    }
+
+    [Fact]
+    public async Task GeneratePlanAsync_WhenTripDatesChangeDuringRouting_RejectsOutdatedPlan()
+    {
+        var locked = BuildTrip();
+        locked.EndDate = locked.StartDate;
+        Returns(BuildTrip(), locked);
+
+        await Assert.ThrowsAsync<RouteInputsChangedException>(
+            () => _service.GeneratePlanAsync(TripId, _userId, _request, Token));
+
+        await AssertNothingSavedAsync();
     }
 
     [Fact]

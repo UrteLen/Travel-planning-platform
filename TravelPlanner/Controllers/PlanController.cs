@@ -42,6 +42,10 @@ public class PlanController : ControllerBase
                 ? NotFound(new { error = "Trip not found" })
                 : Ok(PlanService.ToResponseList(plan));
         }
+        catch (RouteOutsideTripDatesException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
         catch (RouteInputsChangedException ex)
         {
             return Conflict(new { error = ex.Message });

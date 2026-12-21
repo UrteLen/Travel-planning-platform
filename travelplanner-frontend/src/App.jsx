@@ -827,7 +827,12 @@ async function handleGeneratePlan(e) {
                 onSelect={startPlace => setPlanForm(f => ({ ...f, startLocation: startPlace.name, startPlace }))}
                 required
               />
-              <label className="form-field">Route Start Date and Time<input type="datetime-local" value={planForm.startTime} onChange={e => setPlanForm({...planForm, startTime: e.target.value})} required /></label>
+              <label className="form-field">Route Start Date and Time
+                <input type="datetime-local" value={planForm.startTime}
+                       min={`${currentTrip.startDate.slice(0, 10)}T00:00`}
+                       max={`${currentTrip.endDate.slice(0, 10)}T23:59`}
+                       onChange={e => setPlanForm({...planForm, startTime: e.target.value})} required />
+              </label>
               <TravelModeSelect
                 label="Travel mode"
                 value={planForm.travelMode}
