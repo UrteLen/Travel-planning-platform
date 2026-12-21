@@ -20,19 +20,21 @@ public class PlanServiceTests
     private readonly ITripService _trips = Substitute.For<ITripService>();
     private readonly ITripVersionService _versions = Substitute.For<ITripVersionService>();
     private readonly Guid _userId = Guid.NewGuid();
+    private readonly List<Place> _seenPlaces = new();
     private readonly PlanService _service;
     private readonly GeneratePlanRequest _request = new(0, 0, Start, ScheduleTravelMode.Walk, "Urte");
 
     public PlanServiceTests()
     {
         var scheduler = Substitute.For<IVisitScheduler>();
-        scheduler.CanFitVisit(Arg.Any<Place>()).Returns(true);
+        scheduler.CanFitVisit(Arg.Any<Place>()).Returns(call => { _seenPlaces.Add(call.Arg<Place>()); return true; });
         scheduler
             .TrySchedule(Arg.Any<DateTime>(), Arg.Any<Place>(), out Arg.Any<DateTime>(), out Arg.Any<DateTime>())
             .Returns(call =>
             {
                 var arrival = call.ArgAt<DateTime>(0);
                 var place = call.ArgAt<Place>(1);
+                _seenPlaces.Add(place);
                 call[2] = arrival;
                 call[3] = arrival + place.VisitDuration;
                 return true;
@@ -182,7 +184,24 @@ public class PlanServiceTests
         await _trips.Received(1).RollbackTransactionAsync();
     }
 
-    // ---------- GetPlanAsync ----------
+    [Fact]
+    public async Task GeneratePlanAsync_PassesActivityOpeningHoursToTheScheduler()
+    {
+        var snapshot = BuildTrip();
+        var locked = BuildTrip();
+        foreach (var activity in snapshot.Activities.Concat(locked.Activities))
+        {
+            activity.OpeningTime = TimeSpan.FromHours(9);
+            activity.ClosingTime = TimeSpan.FromHours(18);
+        }
+        Returns(snapshot, locked);
+
+        var plan = await _service.GeneratePlanAsync(TripId, _userId, _request, Token);
+
+        Assert.NotNull(plan);
+        Assert.Contains(_seenPlaces, p =>
+            p.OpeningTime == TimeSpan.FromHours(9) && p.ClosingTime == TimeSpan.FromHours(18));
+    }
 
     [Fact]
     public async Task GetPlanAsync_WhenTripDoesNotExist_ReturnsNull()
@@ -203,8 +222,6 @@ public class PlanServiceTests
 
         Assert.Equal(new[] { "Early", "Late" }, plan!.Select(visit => visit.Name));
     }
-
-    // ---------- RestoreVersionAsync ----------
 
     [Fact]
     public async Task RestoreVersionAsync_WhenTripDoesNotExist_ReturnsNull()
@@ -275,8 +292,6 @@ public class PlanServiceTests
         await _trips.Received(1).SaveChangesAsync();
         await _trips.Received(1).RollbackTransactionAsync();
     }
-
-    // ---------- ToResponseList ----------
 
     [Fact]
     public void ToResponseList_ReturnsVisitsInChronologicalOrder()
