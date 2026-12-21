@@ -234,6 +234,8 @@ input[type='checkbox'] { accent-color: var(--blue); }
 /* ---------- stats, bars, badges ---------- */
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 8px; }
 .stat-box { background: var(--bg); border-radius: 16px; padding: 18px 22px; }
+.stat-box:has(> .overview-actions) { display: flex; flex-direction: column; }
+.stat-box > .overview-actions { margin-top: auto; padding-top: 16px; }
 .stat-box h3 { font-size: 14px; font-weight: 500; color: var(--muted); margin: 0 0 4px; }
 .stat-value { font-size: 28px; font-weight: 800; color: var(--ink); }
 
@@ -452,7 +454,15 @@ input[type='checkbox'] { accent-color: var(--blue); }
 .people-list .list-item { justify-content: flex-start; }
 .person { display: flex; align-items: center; gap: 12px; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
-.next-up { font-size: 24px; font-weight: 700; }
+.next-up {
+  font-size: 24px;
+  font-weight: 700;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 
 @media (max-width: 600px) {
   .budget-scroll-hint { display: block; margin-top: 6px; }

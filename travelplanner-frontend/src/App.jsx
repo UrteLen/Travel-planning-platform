@@ -22,6 +22,8 @@ installAuthFetch(API_BASE);
 
 const tripDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
+const INITIAL_EXPENSE_FORM = { amount: '', category: 'Food', participantId: '' };
+
 const TAB_ITEMS = [
   { id: 'overview', label: 'Home' },
   { id: 'participants', label: 'People' },
@@ -55,7 +57,7 @@ export default function App() {
   const [joinForm, setJoinForm] = useState({ inviteCode: '', participantName: '' });
 
   const [summary, setSummary] = useState(null);
-  const [expenseForm, setExpenseForm] = useState({ amount: '', category: 'Food', participantId: '' });
+  const [expenseForm, setExpenseForm] = useState(INITIAL_EXPENSE_FORM);
 
   const [categoryLimits, setCategoryLimits] = useState({ Food: '', Transport: '', Activities: '', Accommodation: '' });
 
@@ -158,6 +160,10 @@ export default function App() {
 
     setActiveParticipantId(selected?.id || '');
     setCurrentTrip(tripData);
+    setActiveTab('overview');
+    setExpenseForm(INITIAL_EXPENSE_FORM);
+    setSummary(null);
+    setPlanResult([]);
     setPlanForm(prev => ({ ...prev, startLocation: '', startPlace: null, travelMode: 'Walk', startTime: `${tripData.startDate.slice(0, 10)}T09:00` }));
     setCalendarFocus('');
     setErrorMessage('');
@@ -184,10 +190,10 @@ export default function App() {
         handleTripLoaded(freshTrip);
       } catch (err) {
         if (session === sessionRef.current) {
+          setActiveTab('overview');
           setErrorMessage('Failed to reload the restored trip: ' + err.message);
         }
       }
-      if (session === sessionRef.current) setActiveTab('overview');
     }
 
   async function handleCreateTrip(e) {
@@ -663,7 +669,7 @@ async function handleGeneratePlan(e) {
                 <h3>Coming up</h3>
                 {planResult.length > 0 ? (
                   <>
-                    <p className="next-up">{planResult[0].name}</p>
+                    <p className="next-up" title={planResult[0].name}>{planResult[0].name}</p>
                     <p className="text-muted">
                       {new Date(planResult[0].arrivalTime).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit', hour12: false })}
                     </p>
