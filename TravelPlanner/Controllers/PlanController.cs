@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TravelPlanner.Exceptions;
 using TravelPlanner.Extensions;
+using TravelPlanner.Filters;
 using TravelPlanner.Requests;
 using TravelPlanner.Service;
 
@@ -51,6 +52,8 @@ public class PlanController : ControllerBase
         }
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet("{tripId}")]
     public async Task<IActionResult> GetAsync(Guid tripId)
     {
@@ -64,6 +67,8 @@ public class PlanController : ControllerBase
         return Ok(plan);
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet("{tripId}/history")]
     public async Task<IActionResult> HistoryAsync(Guid tripId)
     {
@@ -77,6 +82,8 @@ public class PlanController : ControllerBase
         return Ok(versions);
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpPost("{tripId}/restore/{versionNumber}")]
     public async Task<IActionResult> RestoreAsync(
         Guid tripId,

@@ -34,12 +34,11 @@ public class BudgetEndpointTests
     public async Task SetLimits_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await SetLimitsAsync(client, "NOPE0000", new() { ["Food"] = 10m }, ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("Trip not found", await ErrorOf(response, ct));
     }
 
     [Fact]
@@ -91,9 +90,10 @@ public class BudgetEndpointTests
     public async Task AddExpense_WithNonPositiveAmount_ReturnsBadRequest(int amount)
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
 
-        using var response = await AddExpenseAsync(client, "ANY", Guid.NewGuid(), "Food", amount, ct);
+        using var response = await AddExpenseAsync(client, trip.InviteCode, trip.OrganizerId, "Food", amount, ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("Amount must be greater than 0", await ErrorOf(response, ct));
@@ -103,24 +103,24 @@ public class BudgetEndpointTests
     public async Task AddExpense_WithInvalidCategory_ReturnsBadRequest()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
 
-        using var response = await AddExpenseAsync(client, "ANY", Guid.NewGuid(), "Banana", 10m, ct);
+        using var response = await AddExpenseAsync(client, trip.InviteCode, trip.OrganizerId, "Banana", 10m, ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("Invalid category", await ErrorOf(response, ct));
     }
 
     [Fact]
-    public async Task AddExpense_ForUnknownTrip_ReturnsBadRequest()
+    public async Task AddExpense_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await AddExpenseAsync(client, "NOPE0000", Guid.NewGuid(), "Food", 10m, ct);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("Trip not found", await ErrorOf(response, ct));
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
@@ -161,18 +161,18 @@ public class BudgetEndpointTests
     public async Task Summary_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await client.GetAsync("/api/Budget/summary?tripCode=NOPE0000", ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
-
+    
     [Fact]
     public async Task Settlement_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await client.GetAsync("/api/Budget/settlement?tripCode=NOPE0000", ct);
 
@@ -196,7 +196,7 @@ public class BudgetEndpointTests
     public async Task Export_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await client.GetAsync($"/api/Budget/export/{Guid.NewGuid()}", ct);
 

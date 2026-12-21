@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using TravelPlanner.Requests;
 using TravelPlanner.Service;
+using Microsoft.AspNetCore.Authorization;
+using TravelPlanner.Filters;
 
 namespace TravelPlanner.Controllers;
 
@@ -22,6 +24,8 @@ public class BudgetController : ControllerBase
         _summaryService = summaryService;
     }
 
+    [Authorize]
+    [TypeFilter(typeof(TripCodeMemberFilter))]
     [HttpPost("limits")]
     public async Task<IActionResult> SetLimitsAsync(
         [FromBody] SetBudgetLimitsRequest request)
@@ -43,6 +47,8 @@ public class BudgetController : ControllerBase
         return Ok(new { message = "Budget limits set" });
     }
 
+    [Authorize]
+    [TypeFilter(typeof(TripCodeMemberFilter))]
     [HttpPost("expense")]
     public async Task<IActionResult> AddExpenseAsync(
         [FromBody] AddExpenseRequest request)
@@ -61,6 +67,8 @@ public class BudgetController : ControllerBase
         return Ok(new { message = "Expense added" });
     }
 
+    [Authorize]
+    [TypeFilter(typeof(TripCodeMemberFilter))]
     [HttpGet("summary")]
     public async Task<IActionResult> GetSummaryAsync(string tripCode)
     {
@@ -73,7 +81,9 @@ public class BudgetController : ControllerBase
 
         return Ok(summary);
     }
-
+    
+    [Authorize]
+    [TypeFilter(typeof(TripCodeMemberFilter))]
     [HttpGet("settlement")]
     public async Task<IActionResult> GetSettlementAsync(string tripCode)
     {
@@ -87,6 +97,8 @@ public class BudgetController : ControllerBase
         return Ok(settlements);
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet("export/{tripId}")]
     public async Task<IActionResult> ExportSummaryAsync(Guid tripId)
     {

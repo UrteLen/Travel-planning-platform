@@ -11,4 +11,6 @@ public interface ITripService
     Task SaveChangesAsync();
 
     Task RollbackTransactionAsync();
+    Task<Trip?> FindTripByIdForUpdateAsync(Guid tripId);
+    Task<Trip?> FindTripSnapshotForRoutingAsync(Guid tripId, Guid userId, CancellationToken cancellationToken);
 }
