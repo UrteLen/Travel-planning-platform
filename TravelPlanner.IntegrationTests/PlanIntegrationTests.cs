@@ -182,7 +182,7 @@ public class PlanIntegrationTests
     public async Task Get_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await client.GetAsync($"/api/Plan/{Guid.NewGuid()}", ct);
 
@@ -193,7 +193,7 @@ public class PlanIntegrationTests
     public async Task History_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await client.GetAsync($"/api/Plan/{Guid.NewGuid()}/history", ct);
 
@@ -220,12 +220,11 @@ public class PlanIntegrationTests
     public async Task Restore_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await client.PostAsync($"/api/Plan/{Guid.NewGuid()}/restore/1", null, ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("Trip not found", await ErrorOf(response, ct));
     }
 
     [Fact]

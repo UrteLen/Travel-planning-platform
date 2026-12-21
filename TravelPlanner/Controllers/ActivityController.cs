@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TravelPlanner.Extensions;
+using TravelPlanner.Filters;
 using TravelPlanner.Models;
 using TravelPlanner.Requests;
 using TravelPlanner.Responses;
@@ -20,6 +21,8 @@ public class ActivityController : ControllerBase
         _activityManagementService = activityManagementService;
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpPost]
     public async Task<IActionResult> AddAsync(
         Guid tripId,
@@ -98,6 +101,8 @@ public class ActivityController : ControllerBase
         return deleted ? NoContent() : NotFound("Activity not found.");
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpPost("import")]
     public async Task<IActionResult> ImportAsync(
         Guid tripId,
@@ -136,6 +141,8 @@ public class ActivityController : ControllerBase
         }
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet("prioritized")]
     public async Task<IActionResult> GetPrioritizedActivitiesAsync(Guid tripId)
     {
@@ -149,6 +156,8 @@ public class ActivityController : ControllerBase
         return Ok(activities.Select(ActivityResponse.FromActivity).ToList());
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet("selected")]
     public async Task<IActionResult> GetSelectedActivitiesAsync(
         Guid tripId,
