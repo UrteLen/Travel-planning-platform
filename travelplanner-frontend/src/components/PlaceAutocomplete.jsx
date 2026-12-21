@@ -1,23 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { readError } from '../apiError';
-
-async function getJson(url, signal) {
-  const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(await readError(res));
-  return res.json();
-}
+import { useEffect, useState } from 'react';
+import usePlaceSelection, { getJson } from './usePlaceSelection';
 
 export default function PlaceAutocomplete({ apiBase, citiesOnly = false, includeHours = false, label, value, onValueChange, onSelect, placeholder, required }) {
   const [typing, setTyping] = useState(false);
   const [suggestionState, setSuggestionState] = useState({ query: '', items: [] });
   const [sessionToken, setSessionToken] = useState(() => crypto.randomUUID());
-  const [error, setError] = useState('');
-
-  const [resolving, setResolving] = useState(false);
-  const placeRequest = useRef(null);
-  useEffect(() => () => placeRequest.current?.abort(), []);
-
   const resource = citiesOnly ? 'cities' : 'places';
+  const { choose, resolving, error, setError } = usePlaceSelection({
+    apiBase, resource, includeHours, sessionToken,
+    resetSession: () => setSessionToken(crypto.randomUUID()),
+    onSelect: (location, suggestion) => onSelect({ ...location, name: suggestion.description })
+  });
   const query = value.trim();
 
   useEffect(() => {
@@ -33,42 +26,13 @@ export default function PlaceAutocomplete({ apiBase, citiesOnly = false, include
       clearTimeout(timer);
       controller.abort();
     };
-  }, [apiBase, resource, typing, query, sessionToken]);
+  }, [apiBase, resource, typing, query, sessionToken, setError]);
 
   function handleChange(text) {
     setSuggestionState({ query: '', items: [] });
     setTyping(true);
     setError('');
     onValueChange(text);
-  }
-
-  async function choose(suggestion) {
-    setTyping(false);
-    placeRequest.current?.abort();
-    const controller = new AbortController();
-    placeRequest.current = controller;
-    setResolving(true);
-    try {
-      const params = new URLSearchParams({ sessionToken });
-      if (includeHours) params.set('includeHours', 'true');
-      const location = await getJson(
-        `${apiBase}/recommendations/${resource}/${encodeURIComponent(suggestion.placeId)}?${params}`, controller.signal);
-      if (controller.signal.aborted) return;
-      if (!Number.isFinite(location.latitude) || Math.abs(location.latitude) > 90 ||
-          !Number.isFinite(location.longitude) || Math.abs(location.longitude) > 180) {
-        throw new Error('Location unavailable. Choose another suggestion.');
-      }
-      setError('');
-      onSelect({ ...location, name: suggestion.description });
-    } catch (err) {
-      if (!controller.signal.aborted) setError(err.message);
-    } finally {
-      if (!controller.signal.aborted) {
-        placeRequest.current = null;
-        setResolving(false);
-        setSessionToken(crypto.randomUUID());
-      }
-    }
   }
 
   const suggestions = typing && suggestionState.query === query ? suggestionState.items : [];
@@ -78,7 +42,7 @@ export default function PlaceAutocomplete({ apiBase, citiesOnly = false, include
       <label className="form-field">{label}
         <input
           value={value}
-          readOnly={resolving}
+          readOnly={Boolean(resolving)}
           onChange={e => handleChange(e.target.value)}
           onKeyDown={e => { if (e.key === 'Escape') setTyping(false); }}
           placeholder={placeholder}
@@ -100,7 +64,7 @@ export default function PlaceAutocomplete({ apiBase, citiesOnly = false, include
               type="button"
               role="menuitem"
               className="menu-item"
-              onClick={() => choose(suggestion)}
+              onClick={() => { setTyping(false); choose(suggestion); }}
             >
               {suggestion.description}
             </button>

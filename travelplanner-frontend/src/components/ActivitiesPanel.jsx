@@ -98,7 +98,7 @@ function initialScheduleTime(startDate, endDate) {
 
 export default function ActivitiesPanel({
   tripId, participants = [], participantId, onParticipantChange,
-  tripStartDate, tripEndDate,
+  tripStartDate, tripEndDate, recommendation,
   onScheduleChange, onOpenCalendar
 }) {
   const [activities, setActivities] = useState([]);
@@ -115,7 +115,14 @@ export default function ActivitiesPanel({
   const [importing, setImporting] = useState(false);
   const [importFile, setImportFile] = useState(null);
   const importInput = useRef(null);
-  const [form, setForm] = useState(null);
+  const [form, setForm] = useState(() => recommendation ? {
+    ...initialForm(),
+    name: recommendation.name.slice(0, 120),
+    category: recommendation.category,
+    location: recommendation.address || recommendation.name,
+    place: recommendation,
+    ...hoursForPlace(recommendation)
+  } : null);
   const [sort, setSort] = useState('priority');
   const [category, setCategory] = useState('All');
   const [error, setError] = useState('');
