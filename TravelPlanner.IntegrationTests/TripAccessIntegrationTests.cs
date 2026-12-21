@@ -87,7 +87,6 @@ public class TripAccessIntegrationTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
-
     [Fact]
     public async Task AddActivity_ForASignedInUserWhoIsNotAMember_ReturnsNotFound()
     {
@@ -98,6 +97,101 @@ public class TripAccessIntegrationTests
 
         using var response = await outsider.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/activities", NewActivity(), ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/Budget/summary?tripCode={0}")]
+    [InlineData("/api/Budget/settlement?tripCode={0}")]
+    public async Task BudgetRead_WithoutSigningIn_ReturnsUnauthorized(string template)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = _factory.CreateClient();
+
+        using var response = await client.GetAsync(string.Format(template, "ANY"), ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/Budget/summary?tripCode={0}")]
+    [InlineData("/api/Budget/settlement?tripCode={0}")]
+    public async Task BudgetRead_ForASignedInUserWhoIsNotAMember_ReturnsNotFound(string template)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var organizer = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await organizer.CreateTripAsync(ct);
+        using var outsider = await _factory.CreateLoggedInClientAsync(ct);
+
+        using var response = await outsider.GetAsync(
+            string.Format(template, Uri.EscapeDataString(trip.InviteCode)), ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SetLimits_WithoutSigningIn_ReturnsUnauthorized()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = _factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/Budget/limits",
+            new SetBudgetLimitsRequest { TripCode = "ANY", CategoryLimits = new() { ["Food"] = 10m } },
+            ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SetLimits_ForASignedInUserWhoIsNotAMember_ReturnsNotFound()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var organizer = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await organizer.CreateTripAsync(ct);
+        using var outsider = await _factory.CreateLoggedInClientAsync(ct);
+
+        using var response = await outsider.PostAsJsonAsync(
+            "/api/Budget/limits",
+            new SetBudgetLimitsRequest { TripCode = trip.InviteCode, CategoryLimits = new() { ["Food"] = 10m } },
+            ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AddExpense_WithoutSigningIn_ReturnsUnauthorized()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = _factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/Budget/expense",
+            new AddExpenseRequest { TripCode = "ANY", ParticipantId = Guid.NewGuid(), Category = "Food", Amount = 10m },
+            ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AddExpense_ForASignedInUserWhoIsNotAMember_ReturnsNotFound()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var organizer = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await organizer.CreateTripAsync(ct);
+        using var outsider = await _factory.CreateLoggedInClientAsync(ct);
+
+        using var response = await outsider.PostAsJsonAsync(
+            "/api/Budget/expense",
+            new AddExpenseRequest
+            {
+                TripCode = trip.InviteCode,
+                ParticipantId = trip.OrganizerId,
+                Category = "Food",
+                Amount = 10m
+            },
+            ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
