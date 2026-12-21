@@ -2,7 +2,7 @@ export const travelModes = { Walk: 'Walking', Drive: 'Driving', Transit: 'Public
 
 export function remainingVisits(visits, schedule) {
   return visits.filter(visit => !schedule?.some(entry =>
-    entry.sourceVisitId === visit.id || (entry.activity.id === visit.activityId && entry.startTime === visit.arrivalTime))).length;
+    entry.activity.id === visit.activityId && (entry.sourceVisitId != null || entry.startTime === visit.arrivalTime))).length;
 }
 
 // datetime-local displays minutes, but generated arrivals can include fractional seconds.

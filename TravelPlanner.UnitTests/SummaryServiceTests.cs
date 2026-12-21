@@ -24,7 +24,6 @@ public class SummaryServiceTests
     public void GenerateSummary_UsesTheNumbersFromTheBudgetService()
     {
         var budget = new Budget();
-        var plan = new List<PlannedVisit>();
         var breakdown = new List<CategoryBudgetResult>
         {
             new(Category.Food, 100m, 30m, BudgetStatus.Ok),
@@ -35,13 +34,12 @@ public class SummaryServiceTests
         _budgetService.GetCostPerPerson(budget, 3).Returns(10m);
         _budgetService.CheckAllCategories(budget).Returns(breakdown);
 
-        var summary = _service.GenerateSummary(budget, plan, 3);
+        var summary = _service.GenerateSummary(budget, 3);
 
         Assert.Equal(150m, summary.TotalPlannedBudget);
         Assert.Equal(30m, summary.TotalActualSpend);
         Assert.Equal(10m, summary.CostPerPerson);
         Assert.Same(breakdown, summary.CategoryBreakdown);
-        Assert.Same(plan, summary.Itinerary);
     }
 
     [Fact]
@@ -49,7 +47,7 @@ public class SummaryServiceTests
     {
         var budget = new Budget();
 
-        _service.GenerateSummary(budget, new List<PlannedVisit>());
+        _service.GenerateSummary(budget);
 
         _budgetService.Received(1).GetCostPerPerson(budget, 1);
     }
@@ -57,7 +55,7 @@ public class SummaryServiceTests
     [Fact]
     public void GenerateSummary_SetsGeneratedAtToNow()
     {
-        var summary = _service.GenerateSummary(new Budget(), new List<PlannedVisit>());
+        var summary = _service.GenerateSummary(new Budget());
 
         Assert.InRange(summary.GeneratedAt, DateTime.Now.AddMinutes(-1), DateTime.Now.AddMinutes(1));
     }
@@ -155,7 +153,6 @@ public class SummaryServiceTests
 
         _pdf.Received(1).ExportToPdf(Arg.Is<TripSummary>(summary =>
             summary.Expenses!.Single().PaidBy == "Alice"
-            && summary.Itinerary.Count == 0
             && summary.Schedule!.Single().Name == "Museum"
             && summary.Schedule!.Single().TravelMode == "Walking"
             && summary.Activities!.Single().Name == "Museum"

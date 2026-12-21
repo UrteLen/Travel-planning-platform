@@ -228,8 +228,8 @@ public class ActivitySchedulingService
                 throw new InvalidOperationException($"Generate a new route before scheduling “{place.Name}”.");
             }
 
-            if (schedule.Any(e => e.SourceVisitId == visit.Id
-                || (e.Activity.Id == activity.Id && e.StartTime == visit.ArrivalTime)))
+            if (schedule.Any(e => e.Activity.Id == activity.Id
+                && (e.SourceVisitId.HasValue || e.StartTime == visit.ArrivalTime)))
             {
                 continue;
             }

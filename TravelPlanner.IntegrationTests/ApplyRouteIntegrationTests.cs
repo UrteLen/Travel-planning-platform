@@ -72,6 +72,41 @@ public class ApplyRouteIntegrationTests(ApiFactory factory)
         Assert.Equal(start, added.GetProperty("startTime").GetDateTime());
     }
 
+    [Fact]
+    public async Task RegeneratedRoute_KeepsAppliedVisitAndAddsOnlyNewActivity()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
+        var start = DateTime.Today.AddDays(3).AddHours(9);
+        var plan = $"/api/Plan/{trip.Id}/generate";
+        var schedule = $"/api/trips/{trip.Id}/scheduled-activities";
+
+        await client.AddActivityAsync(trip.Id, "Museum", 54, 25, ct);
+        using var first = await client.PostAsJsonAsync(plan,
+            new GeneratePlanRequest(54, 25, start, ScheduleTravelMode.Walk, "Anna"), ct);
+        first.EnsureSuccessStatusCode();
+        var original = Assert.Single((await first.Content.ReadFromJsonAsync<PlannedVisitResponse[]>(ct))!);
+        (await client.PostAsync($"{schedule}/apply-route/{original.Id}", null, ct)).EnsureSuccessStatusCode();
+
+        await client.AddActivityAsync(trip.Id, "Tower", 54, 25, ct);
+        using var second = await client.PostAsJsonAsync(plan,
+            new GeneratePlanRequest(54, 25, start.AddHours(5), ScheduleTravelMode.Drive, "Anna"), ct);
+        second.EnsureSuccessStatusCode();
+        var visits = (await second.Content.ReadFromJsonAsync<PlannedVisitResponse[]>(ct))!;
+        Assert.NotEqual(original.Id, visits.Single(v => v.ActivityId == original.ActivityId).Id);
+
+        using var applied = await client.PostAsync($"{schedule}/apply-route/{visits[0].Id}", null, ct);
+        applied.EnsureSuccessStatusCode();
+        Assert.Equal(1, (await applied.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("added").GetInt32());
+        var entries = (await client.GetFromJsonAsync<JsonElement[]>(schedule, ct))!;
+        Assert.Equal(2, entries.Length);
+        var museum = entries.Single(e => e.GetProperty("activity").GetProperty("id").GetGuid() == original.ActivityId);
+        Assert.Equal(start, museum.GetProperty("startTime").GetDateTime());
+        Assert.Equal("Walk", museum.GetProperty("travelMode").GetString());
+        Assert.Contains(entries, e => e.GetProperty("sourceVisitId").GetGuid() == visits.Single(v => v.Name == "Tower").Id);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -19,7 +19,7 @@ public class ApplyRouteTests
         }, Day.AddHours(hour), Day.AddHours(hour) + activity.Duration) { TravelMode = ScheduleTravelMode.Walk };
 
     [Fact]
-    public async Task SameNames_UsesIdsAndSkipsOnlyMatchingStartTimes()
+    public async Task ManualEntries_MatchByActivityIdAndStartTime()
     {
         var first = new TripActivity("Museum", Category.Activities, new GeoLocation(0, 0), TimeSpan.FromHours(1));
         var second = new TripActivity(first.Name, first.Category, first.Location, first.Duration);
@@ -38,6 +38,21 @@ public class ApplyRouteTests
         var activity = new TripActivity("Museum", Category.Activities, new GeoLocation(0, 0), TimeSpan.FromHours(1));
         var trip = new Trip { StartDate = Day, EndDate = Day, Activities = [activity] };
         return (trip, activity, Visit(activity, 9));
+    }
+
+    [Fact]
+    public async Task RegeneratedRoute_SkipsPreviouslyAppliedActivityAtAnotherTime()
+    {
+        var (trip, activity, original) = MuseumVisit();
+        trip.ScheduledActivities.Add(new ScheduledActivity(activity, Day.AddHours(12))
+        {
+            SourceVisitId = original.Id
+        });
+
+        var additions = await _service.PrepareRouteAsync(trip, [Visit(activity, 15)], TestContext.Current.CancellationToken);
+
+        Assert.Empty(additions);
+        Assert.Equal(Day.AddHours(12), Assert.Single(trip.ScheduledActivities).StartTime);
     }
 
     [Fact]
