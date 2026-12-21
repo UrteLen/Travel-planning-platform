@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 import { readError } from '../apiError';
 
 export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, getSession }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [versionToRestore, setVersionToRestore] = useState(null);
   const [busyVersion, setBusyVersion] = useState(null);
   const [message, setMessage] = useState('');
 
@@ -29,10 +31,7 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
   }, [load]);
 
   async function restore(versionNumber) {
-    const ok = window.confirm(
-      `Restore version ${versionNumber}? This creates a new version, so no history is deleted.`
-    );
-    if (!ok) return;
+    setVersionToRestore(null);
     const session = getSession ? getSession() : undefined;
     setBusyVersion(versionNumber);
     try {
@@ -54,6 +53,13 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
 
   return (
     <div>
+      {versionToRestore !== null && (
+        <ConfirmDialog title="Restore version?" confirmLabel="Restore version"
+                       onCancel={() => setVersionToRestore(null)}
+                       onConfirm={() => restore(versionToRestore)}>
+          Restore version {versionToRestore}? This creates a new version and keeps all previous versions.
+        </ConfirmDialog>
+      )}
       <h2>Version history</h2>
       <p className="text-muted">
         A version is saved whenever a plan is generated, an expense is added or category limits are saved.
@@ -88,7 +94,7 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
                   type="button"
                   className="btn-outline"
                   disabled={busyVersion !== null}
-                  onClick={() => restore(v.versionNumber)}
+                  onClick={() => setVersionToRestore(v.versionNumber)}
                 >
                   {busyVersion === v.versionNumber ? 'Going back...' : 'Go back to this'}
                 </button>
