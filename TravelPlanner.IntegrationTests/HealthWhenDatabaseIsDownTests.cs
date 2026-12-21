@@ -1,7 +1,7 @@
 using System.Net;
 
 namespace TravelPlanner.IntegrationTests;
-
+[Collection("Api")]
 public class HealthWhenDatabaseIsDownTests
 {
     private static readonly string[] EnvironmentNames =
