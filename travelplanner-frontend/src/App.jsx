@@ -238,7 +238,7 @@ export default function App() {
     }
   }
 
-  async function handleJoinTrip(e) {
+    async function handleJoinTrip(e) {
     e.preventDefault();
     const inviteCode = joinForm.inviteCode.trim();
     const participantName = auth.displayName;
@@ -265,11 +265,19 @@ export default function App() {
       if (!res.ok) throw new Error(await readError(res));
       const data = await res.json();
       if (session !== sessionRef.current) return;
+
       const myParticipantId = await findMyParticipantId(data.id);
       if (session !== sessionRef.current) return;
-      handleTripLoaded(data, participantName, myParticipantId);
-      handleTripLoaded(data, participantName);
       setJoinForm({ inviteCode: '', participantName: '' });
+
+      if (!myParticipantId) {
+        setMyTrips(null);
+        setMyTripsReload(n => n + 1);
+        setErrorMessage('You joined the trip, but we could not select your participant. Open the trip from Your trips.');
+        return;
+      }
+
+      handleTripLoaded(data, '', myParticipantId);
     } catch (err) {
       if (session === sessionRef.current) setErrorMessage(err.message);
     } finally {
