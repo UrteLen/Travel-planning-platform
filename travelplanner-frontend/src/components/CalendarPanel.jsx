@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { editedStartTime, remainingVisits, routeDetails } from '../routeSchedule';
+import ApplyRouteButton from './ApplyRouteButton';
 import ConfirmDialog from './ConfirmDialog';
 import { API_BASE } from '../apiConfig';
 import './CalendarPanel.css';
@@ -46,51 +48,27 @@ async function apiError(response) {
   throw new Error(message);
 }
 
-export default function CalendarPanel({ tripId, startDate, endDate, focusDate, plannedVisits = [], revision = 0 }) {
+export default function CalendarPanel({ tripId, startDate, endDate, focusDate, plannedVisits = [], schedule, scheduleError, onScheduleChange }) {
   const firstDay = dayFrom(startDate);
   const lastDay = dayFrom(endDate);
   const [day, setDay] = useState(() => initialDay(focusDate, firstDay, lastDay));
-  const [scheduled, setScheduled] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editError, setEditError] = useState('');
   const [message, setMessage] = useState('');
-  const [refresh, setRefresh] = useState(0);
   const [editingId, setEditingId] = useState('');
   const [editStart, setEditStart] = useState('');
   const [editTravelMode, setEditTravelMode] = useState('Walk');
   const [pendingRemoval, setPendingRemoval] = useState(null);
   const [busyId, setBusyId] = useState('');
 
-  useEffect(() => {
-    if (!tripId || !day) return undefined;
-    const controller = new AbortController();
-    async function fetchSchedule() {
-      setLoading(true);
-      setError('');
-      setScheduled([]);
-      try {
-        const res = await fetch(`${API_BASE}/trips/${tripId}/scheduled-activities?date=${encodeURIComponent(day)}`, {
-          signal: controller.signal
-        });
-        if (!res.ok) await apiError(res);
-        const data = await res.json();
-        if (!controller.signal.aborted) setScheduled(data);
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err.message === 'Failed to fetch' ? 'Cannot reach the backend. Is it running?' : err.message);
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
-    fetchSchedule();
-    return () => controller.abort();
-  }, [tripId, day, revision, refresh]);
+  const scheduled = (schedule || []).filter(entry =>
+    dayFrom(entry.startTime) <= day && entry.endTime > day + 'T00:00:00');
 
   const generated = useMemo(() => plannedVisits
     .filter(item => dayFrom(item.arrivalTime) === day)
     .sort((a, b) => String(a.arrivalTime).localeCompare(String(b.arrivalTime))), [day, plannedVisits]);
+
+  const startTime = editedStartTime(scheduled.find(entry => entry.id === editingId)?.startTime, editStart);
 
   function beginEdit(entry) {
     setEditError('');
@@ -119,7 +97,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
       const res = await fetch(`${API_BASE}/trips/${tripId}/scheduled-activities/${editingId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ startTime: editStart, travelMode: editTravelMode })
+        body: JSON.stringify({ startTime, travelMode: editTravelMode })
       });
       if (!res.ok) await apiError(res);
       const updated = await res.json();
@@ -127,7 +105,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
       setMessage('Activity time updated.');
       const updatedDay = dayFrom(updated.startTime);
       if (updatedDay && updatedDay !== day) setDay(updatedDay);
-      else setRefresh(value => value + 1);
+      onScheduleChange();
     } catch (err) {
       setEditError(err.message === 'Failed to fetch' ? 'Cannot reach the backend. Is it running?' : err.message);
     } finally {
@@ -145,7 +123,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
       if (!res.ok) await apiError(res);
       if (editingId === entry.id) setEditingId('');
       setMessage('Activity removed from calendar.');
-      setRefresh(value => value + 1);
+      onScheduleChange();
     } catch (err) {
       setError(err.message === 'Failed to fetch' ? 'Cannot reach the backend. Is it running?' : err.message);
     } finally {
@@ -164,7 +142,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
         </ConfirmDialog>
       )}
       <h2 className="heading-with-help">Trip Calendar
-        <HelpTip label="About your calendar">Changes to your schedule won’t affect the suggested route.</HelpTip>
+        <HelpTip label="About your calendar">Apply to Calendar adds the suggested route to your schedule. Existing activities are kept. If there’s a conflict, nothing is added.</HelpTip>
       </h2>
 
       <div className="cp-date-controls">
@@ -180,7 +158,8 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
 
       {error && <div className="error-banner" role="alert">{error}</div>}
       {message && <p className="text-muted cp-message" role="status">{message}</p>}
-      {loading ? <p className="text-muted cp-empty">Loading calendar...</p> : (
+      {!schedule && !scheduleError && <p className="text-muted cp-empty">Loading calendar...</p>}
+      {schedule && day && (
         <>
           <h3>Scheduled Activities ({scheduled.length})</h3>
           {scheduled.length === 0 ? <p className="text-muted cp-empty">No activities scheduled for this day.</p> : (
@@ -214,7 +193,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
                       </label>
                       <TravelModeSelect value={editTravelMode} onChange={setEditTravelMode} disabled={Boolean(busyId)} />
                       {editError && <div className="error-banner" role="alert">{editError}</div>}
-                      <TravelTimePreview tripId={tripId} activityId={entry.activity?.id} startTime={editStart}
+                      <TravelTimePreview tripId={tripId} activityId={entry.activity?.id} startTime={startTime}
                         travelMode={editTravelMode} scheduledActivityId={entry.id} />
                       <div className="cp-edit-buttons">
                         <button type="submit" className="btn-primary" disabled={Boolean(busyId)}>
@@ -230,9 +209,10 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
             </ul>
           )}
 
-          {generated.length > 0 && (
+          {generated.length > 0 && remainingVisits(plannedVisits, schedule) > 0 && (
             <section>
               <h3>Suggested Route</h3>
+              <p className="text-muted route-details">{routeDetails(generated)}</p>
               <ul className="list">
                 {generated.map((visit, i) => (
                   <li className="list-item cp-row" key={`${visit.name}-${i}`}>
@@ -241,6 +221,15 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
                   </li>
                 ))}
               </ul>
+              <div className="overview-actions">
+                <ApplyRouteButton key={plannedVisits[0].id} tripId={tripId} visits={plannedVisits}
+                                  schedule={schedule} disabled={Boolean(busyId || editingId)}
+                                  onApplied={() => {
+                                    setDay(dayFrom(plannedVisits[0].arrivalTime));
+                                    setMessage('Route added to calendar.');
+                                    onScheduleChange();
+                                  }} />
+              </div>
             </section>
           )}
         </>

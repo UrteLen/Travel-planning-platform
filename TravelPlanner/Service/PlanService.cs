@@ -92,7 +92,7 @@ public class PlanService
         }
     }
 
-    private static bool HasSameRouteInputs(Trip snapshot, Trip current)
+    internal static bool HasSameRouteInputs(Trip snapshot, Trip current)
     {
         var routeInputs = (TripActivity activity) => (
             activity.Id, activity.Name, activity.Location, activity.Duration,
@@ -116,7 +116,10 @@ public class PlanService
                 .Select(visit => new PlannedVisitResponse(
                     visit.Place.Name,
                     visit.ArrivalTime,
-                    visit.DepartureTime))
+                    visit.DepartureTime,
+                    visit.Id,
+                    visit.Place.SourceActivityId,
+                    visit.TravelMode))
                 .ToList())
             .SingleOrDefaultAsync();
     }
@@ -138,7 +141,10 @@ public class PlanService
             var version = await _versionService.RestoreAsync(trip.Id, versionNumber, changedBy);
 
             trip.Plan = version.PlanSnapshot
-                .Select(visit => new PlannedVisit(visit.Place.Clone(), visit.ArrivalTime, visit.DepartureTime))
+                .Select(visit => new PlannedVisit(visit.Place.Clone(), visit.ArrivalTime, visit.DepartureTime)
+                {
+                    TravelMode = visit.TravelMode
+                })
                 .ToList();
 
             RestoreBudget(trip, version.BudgetSnapshot);
@@ -155,7 +161,8 @@ public class PlanService
 
     public static List<PlannedVisitResponse> ToResponseList(List<PlannedVisit> plan)
     {
-        return plan.Order().Select(v => new PlannedVisitResponse(v.Place.Name, v.ArrivalTime, v.DepartureTime)).ToList();
+        return plan.Order().Select(v => new PlannedVisitResponse(
+            v.Place.Name, v.ArrivalTime, v.DepartureTime, v.Id, v.Place.SourceActivityId, v.TravelMode)).ToList();
     }
 
     // Updates the trip's existing budget instead of replacing it,
@@ -208,6 +215,7 @@ public class PlanService
     {
         return new Place
         {
+            SourceActivityId = activity.Id,
             Name = activity.Name,
             Location = activity.Location,
             VisitDuration = activity.Duration,

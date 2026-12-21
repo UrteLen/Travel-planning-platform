@@ -145,7 +145,9 @@ Trip members choose one travel mode for the whole generated route (walking, driv
 The generator checks places in order of straight-line distance from each stop and uses the estimated travel time to find the first visit that fits its opening hours.
 The generator skips places whose visit duration cannot fit any continuous opening window, including windows that span midnight. Each remaining candidate at a different location requires a separate, sequential Routes request. If the nearest candidate always fits, 40 activities need at most 40 requests. Rechecking skipped candidates from later stops can raise this to 820 requests (N × (N + 1) / 2), increasing latency and potential API charges.
 If travel time is unavailable, generation stops with HTTP 503 and the previous route is preserved.
-Generating a route does not change the calendar.
+Generating a route does not change the calendar. Choose **Apply to Calendar** in Route generator or Calendar to add the entire suggestion. Existing entries are kept, and visits already scheduled at the same time for the same activity are skipped. A scheduling or travel conflict prevents the whole update. Regenerate routes saved before this feature to link them to their activities.
+
+Home, Summary & PDF and the exported trip schedule use calendar entries, including manually scheduled activities.
 Without a key, requests that need a route between different locations return HTTP 503.
 
 Enable Routes API in Google Cloud and save the key as a user secret, and never commit it:

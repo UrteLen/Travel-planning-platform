@@ -4,7 +4,7 @@ import { readError } from '../apiError';
 
 const eur = value => `€${Number(value || 0).toFixed(2)}`;
 
-export default function SummaryPanel({ apiBase, trip, summary, plan, expenses }) {
+export default function SummaryPanel({ apiBase, trip, summary, schedule, scheduleError, expenses }) {
     const [exporting, setExporting] = useState(false);
     const [exportError, setExportError] = useState('');
     const [payments, setPayments] = useState(null);
@@ -57,11 +57,11 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
         </div>
         <div className="summary-export">
           <button className="btn-primary" onClick={exportPdf} disabled={exporting}
-                  aria-describedby={plan.length === 0 ? 'pdf-route-note' : undefined}>
+                  aria-describedby={schedule?.length === 0 ? 'pdf-schedule-note' : undefined}>
             {exporting ? 'Exporting...' : 'Export PDF'}
           </button>
-          {plan.length === 0 && (
-            <p id="pdf-route-note" className="text-muted">The PDF won’t include a suggested route.</p>
+          {schedule?.length === 0 && (
+            <p id="pdf-schedule-note" className="text-muted">The PDF won’t include a schedule.</p>
           )}
         </div>
       </div>
@@ -106,24 +106,23 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
       )}
 
       <div className="summary-section">
-        <h3>Suggested Route</h3>
-        {plan.length > 0 && (
-          <p className="text-muted">The PDF includes this route. Your manual schedule is in Calendar.</p>
-        )}
-        {plan.length > 0 ? (
+        <h3>Trip Schedule</h3>
+        {!schedule ? (
+          <p className="text-muted">{scheduleError ? 'Calendar unavailable.' : 'Loading calendar...'}</p>
+        ) : schedule.length > 0 ? (
           <ul className="list">
-            {plan.map((v, i) => (
-              <li key={i} className="list-item">
-                <strong>{v.name}</strong>
+            {schedule.map(entry => (
+              <li key={entry.id} className="list-item">
+                <strong>{entry.activity.name}</strong>
                 <span>
-                  {new Date(v.arrivalTime).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}
+                  {new Date(entry.startTime).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                   {' – '}
-                  {new Date(v.departureTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                  {new Date(entry.endTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </li>
             ))}
           </ul>
-        ) : <p className="text-muted">No route generated yet.</p>}
+        ) : <p className="text-muted">No activities scheduled yet.</p>}
       </div>
 
       <div className="summary-section">

@@ -34,7 +34,7 @@ public class SummaryService
         }
 
         int participantCount = Math.Max(1, trip.Participants.Count);
-        var summary = GenerateSummary(trip.Budget, trip.Plan, participantCount) with
+        var summary = GenerateSummary(trip.Budget, [], participantCount) with
         {
             TripName = trip.Name,
             Destination = trip.Destination,

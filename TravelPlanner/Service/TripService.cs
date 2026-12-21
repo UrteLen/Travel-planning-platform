@@ -140,8 +140,6 @@ public class TripService : ITripSummarySource, ITripService
             .Include(trip => trip.Budget)
                 .ThenInclude(budget => budget.Expenses)
                     .ThenInclude(expense => expense.Participant)
-            .Include(trip => trip.Plan)
-                .ThenInclude(visit => visit.Place)
             .AsSplitQuery()
             .FirstOrDefaultAsync(trip => trip.Id == tripId);
     }

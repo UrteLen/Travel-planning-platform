@@ -134,6 +134,9 @@ namespace TravelPlanner.Migrations
                     b.Property<TimeSpan>("OpeningTime")
                         .HasColumnType("interval");
 
+                    b.Property<Guid?>("SourceActivityId")
+                        .HasColumnType("uuid");
+
                     b.Property<TimeSpan>("VisitDuration")
                         .HasColumnType("interval");
 
@@ -166,6 +169,9 @@ namespace TravelPlanner.Migrations
 
                     b.Property<Guid>("PlaceId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("TravelMode")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("TripId")
                         .HasColumnType("uuid");

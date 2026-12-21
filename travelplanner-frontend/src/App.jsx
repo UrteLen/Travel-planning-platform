@@ -4,6 +4,9 @@ import './App.css';
 import ActivitiesPanel from './components/ActivitiesPanel';
 import TravelModeSelect from './components/TravelModeSelect';
 import CalendarPanel from './components/CalendarPanel';
+import ApplyRouteButton from './components/ApplyRouteButton';
+import { routeDetails, tripDate } from './routeSchedule';
+import useTripSchedule from './useTripSchedule';
 import HistoryPanel from './components/HistoryPanel';
 import SummaryPanel from './components/SummaryPanel';
 import BudgetAlerts from './components/BudgetAlerts';
@@ -19,8 +22,6 @@ import CategoryBars from './components/CategoryBars';
 import { getAuth, saveAuth, clearAuth, installAuthFetch } from './auth';
 
 installAuthFetch(API_BASE);
-
-const tripDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 const INITIAL_EXPENSE_FORM = { amount: '', category: 'Food', participantId: '' };
 
@@ -47,6 +48,8 @@ export default function App() {
   }
   const [activeParticipantId, setActiveParticipantId] = useState('');
   const [scheduleRevision, setScheduleRevision] = useState(0);
+  const { entries: schedule, error: scheduleError } = useTripSchedule(currentTrip?.id, activeTab, scheduleRevision);
+  const refreshSchedule = () => setScheduleRevision(value => value + 1);
   const [calendarFocus, setCalendarFocus] = useState('');
   const [codeCopied, setCodeCopied] = useState(false);
 
@@ -160,6 +163,7 @@ export default function App() {
 
     setActiveParticipantId(selected?.id || '');
     setCurrentTrip(tripData);
+    refreshSchedule();
     setActiveTab('overview');
     setExpenseForm(INITIAL_EXPENSE_FORM);
     setSummary(null);
@@ -479,6 +483,16 @@ async function handleGeneratePlan(e) {
   }
 }
 
+  const now = new Date();
+  const nextEntry = schedule?.find(entry => new Date(entry.endTime) > now);
+  const calendarStatus = scheduleError ? 'Calendar unavailable.' : !schedule ? 'Loading calendar...'
+    : schedule.length ? 'No upcoming activities.' : 'Nothing planned yet.';
+
+  function openCalendar(date) {
+    setCalendarFocus(date.slice(0, 10));
+    setActiveTab('calendar');
+  }
+
   const participantsList = Object.values(currentTrip?.participants || {});
   const expensesList = currentTrip?.budget?.expenses || [];
   const categoryResults = summary?.results || null;
@@ -641,6 +655,7 @@ async function handleGeneratePlan(e) {
         </section>
 
         {errorMessage && <div className="error-banner" role="alert">{errorMessage}</div>}
+        {scheduleError && <div className="error-banner" role="alert">Could not load the calendar. {scheduleError}</div>}
 
         <div className="card content-card">
         {activeTab === 'overview' && (
@@ -667,17 +682,18 @@ async function handleGeneratePlan(e) {
             <div className="stats-grid">
               <div className="stat-box">
                 <h3>Coming up</h3>
-                {planResult.length > 0 ? (
+                {nextEntry ? (
                   <>
-                    <p className="next-up" title={planResult[0].name}>{planResult[0].name}</p>
+                    <p className="next-up" title={nextEntry.activity.name}>{nextEntry.activity.name}</p>
                     <p className="text-muted">
-                      {new Date(planResult[0].arrivalTime).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit', hour12: false })}
+                      {new Date(nextEntry.startTime).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit', hour12: false })}
                     </p>
                   </>
-                ) : <p className="text-muted">Nothing planned yet.</p>}
+                ) : <p className="text-muted">{calendarStatus}</p>}
                 <div className="overview-actions">
-                  <button type="button" className="btn-outline" onClick={() => setActiveTab(planResult.length > 0 ? 'calendar' : 'activities')}>
-                    {planResult.length > 0 ? 'See the plan' : 'Add things to do'}
+                  <button type="button" className="btn-outline" disabled={!schedule}
+                          onClick={() => schedule.length ? openCalendar((nextEntry || schedule[0]).startTime) : setActiveTab('activities')}>
+                    {schedule?.length ? 'See the plan' : 'Add things to do'}
                   </button>
                 </div>
               </div>
@@ -808,7 +824,7 @@ async function handleGeneratePlan(e) {
                 participantId={activeParticipantId}
                 tripStartDate={currentTrip.startDate}
                 tripEndDate={currentTrip.endDate}
-                onScheduleChange={() => setScheduleRevision(value => value + 1)}
+                onScheduleChange={refreshSchedule}
                 onOpenCalendar={date => {
                   setCalendarFocus(date || currentTrip.startDate.slice(0, 10));
                   setActiveTab('calendar');
@@ -820,7 +836,7 @@ async function handleGeneratePlan(e) {
         {activeTab === 'itinerary' && (
           <div>
             <h2 className="heading-with-help">Route generator
-              <HelpTip label="About route generation">Routes use all activities and ignore budget selections and scheduled times. Generating a route won’t change your calendar.</HelpTip>
+              <HelpTip label="About route generation">Routes use all activities and ignore budget selections and scheduled times. Choose Apply to Calendar to add the full route. Existing entries are kept.</HelpTip>
             </h2>
             <form onSubmit={handleGeneratePlan} className="form-grid" style={{ marginBottom: '20px' }}>
               <PlaceAutocomplete
@@ -850,6 +866,7 @@ async function handleGeneratePlan(e) {
             {planResult.length > 0 && (
               <section>
                 <h3>Suggested Route</h3>
+                <p className="text-muted route-details">{routeDetails(planResult)}</p>
                 <ul className="list">
                   {planResult.map((visit, idx) => (
                     <li key={idx} className="list-item">
@@ -862,10 +879,13 @@ async function handleGeneratePlan(e) {
             )}
             <div className="overview-actions">
               {planResult.length > 0 && (
-                <button type="button" className="btn-primary" onClick={() => {
-                  setCalendarFocus(String(planResult[0].arrivalTime).slice(0, 10));
-                  setActiveTab('calendar');
-                }}>View in Calendar</button>
+                <>
+                  <ApplyRouteButton key={planResult[0].id} tripId={currentTrip.id} visits={planResult}
+                                    schedule={schedule} disabled={loading}
+                                    onApplied={() => openCalendar(planResult[0].arrivalTime)} />
+                  <button type="button" className="btn-secondary"
+                          onClick={() => openCalendar(planResult[0].arrivalTime)}>View in Calendar</button>
+                </>
               )}
               <button type="button" className="btn-secondary" onClick={() => setActiveTab('activities')}>Open Things to do</button>
             </div>
@@ -881,7 +901,9 @@ async function handleGeneratePlan(e) {
                 endDate={currentTrip.endDate}
                 focusDate={calendarFocus}
                 plannedVisits={planResult}
-                revision={scheduleRevision}
+                schedule={schedule}
+                scheduleError={scheduleError}
+                onScheduleChange={refreshSchedule}
             />
           </div>
         )}
@@ -900,7 +922,8 @@ async function handleGeneratePlan(e) {
             apiBase={API_BASE}
             trip={currentTrip}
             summary={summary}
-            plan={planResult}
+            schedule={schedule}
+            scheduleError={scheduleError}
             expenses={expensesList}
           />
         )}

@@ -125,6 +125,7 @@ public class SummaryServiceTests
     [Fact]
     public async Task ExportSummaryAsync_PassesTheScheduleActivitiesExpensesAndBalancesToThePdf()
     {
+        var tripDay = new DateTime(2026, 12, 2);
         var Alice = new Participant { Name = "Alice" };
         var Bob = new Participant { Name = "Bob" };
         var activity = new TripActivity("Museum", Category.Activities, new GeoLocation(41.9, 12.5),
@@ -133,6 +134,7 @@ public class SummaryServiceTests
         {
             Participants = { Alice, Bob },
             Activities = { activity },
+            Plan = { new PlannedVisit(new Place { Name = "Unconfirmed" }, tripDay, tripDay.AddHours(1)) },
             ScheduledActivities =
             {
                 new ScheduledActivity(activity, new DateTime(2026, 12, 2, 10, 0, 0))
@@ -153,6 +155,7 @@ public class SummaryServiceTests
 
         _pdf.Received(1).ExportToPdf(Arg.Is<TripSummary>(summary =>
             summary.Expenses!.Single().PaidBy == "Alice"
+            && summary.Itinerary.Count == 0
             && summary.Schedule!.Single().Name == "Museum"
             && summary.Schedule!.Single().TravelMode == "Walking"
             && summary.Activities!.Single().Name == "Museum"

@@ -5,6 +5,7 @@ namespace TravelPlanner.Models;
 public class Place
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid? SourceActivityId { get; init; }
     public required string Name { get; set; }
     public GeoLocation Location { get; set; }
     [NotMapped]
@@ -15,6 +16,7 @@ public class Place
 
     public Place Clone() => new()
     {
+        SourceActivityId = SourceActivityId,
         Name = Name,
         Location = Location,
         VisitDuration = VisitDuration,

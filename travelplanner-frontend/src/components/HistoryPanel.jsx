@@ -58,13 +58,13 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
                        title="Restore version?" confirmLabel="Restore version"
                        onCancel={() => setPendingRestore(null)}
                        onConfirm={() => restore(pendingRestore.versionNumber)}>
-          Restore version {pendingRestore.versionNumber}? This creates a new version and keeps all previous versions.
+          Restore version {pendingRestore.versionNumber}? This creates a new version and keeps all previous versions. The calendar won’t be restored. Removing an activity also removes its calendar entries.
         </ConfirmDialog>
       )}
       <h2>Version history</h2>
       <p className="text-muted">
         A version is saved whenever a plan is generated, an expense is added or category limits are saved.
-        Restoring a version brings back its budget, plan and activity list as a new version.
+        Restoring a version brings back its budget, suggested route and activity list. It does not restore your calendar.
       </p>
 
       {message && <p className="panel-error">{message}</p>}
