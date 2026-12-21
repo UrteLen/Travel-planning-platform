@@ -710,15 +710,14 @@ async function handleGeneratePlan(e) {
         {activeTab === 'categories' && (
           <div>
             <h2>Budget limits</h2>
-            <form onSubmit={handleSetLimits} className="form-grid budget-limits-form">
+            <form onSubmit={handleSetLimits} className="budget-limits-form">
               {Object.keys(categoryLimits).map(cat => (
-                <div key={cat} className="input-group">
-                  <label htmlFor={`limit-${cat}`}>{cat} Limit (€)</label>
+                <div key={cat} className="form-field">
+                  <label htmlFor={`limit-${cat}`}>{cat} (€)</label>
                   <input
                     id={`limit-${cat}`}
                     type="number"
                     min="0"
-                    placeholder="e.g. 100"
                     value={categoryLimits[cat]}
                     onChange={e => setCategoryLimits({...categoryLimits, [cat]: e.target.value})}
                   />
@@ -742,7 +741,7 @@ async function handleGeneratePlan(e) {
   <div>
     <h2>Expenses</h2>
     <BudgetAlerts results={categoryResults} expenses={expensesList} />
-    <form onSubmit={handleAddExpense} className="form-grid budget-limits-form">
+    <form onSubmit={handleAddExpense} className="budget-limits-form">
               <label className="form-field">Amount (€)
               <input
                 type="number"
@@ -754,7 +753,7 @@ async function handleGeneratePlan(e) {
                 required
               />
               </label>
-              <label className="form-field">Expense Category
+              <label className="form-field">Category
               <select value={expenseForm.category} onChange={e => setExpenseForm({...expenseForm, category: e.target.value})}>
                 <option value="Food">Food</option>
                 <option value="Transport">Transport</option>
@@ -762,7 +761,7 @@ async function handleGeneratePlan(e) {
                 <option value="Accommodation">Accommodation</option>
               </select>
               </label>
-              <label className="form-field">Paid By
+              <label className="form-field expense-payer">Paid By
               <select value={expenseForm.participantId} onChange={e => setExpenseForm({...expenseForm, participantId: e.target.value})} required>
                 <option value="">Select Who Paid</option>
                 {participantsList.map(p => (

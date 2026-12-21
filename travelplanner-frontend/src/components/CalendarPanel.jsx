@@ -164,7 +164,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
         </ConfirmDialog>
       )}
       <h2 className="heading-with-help">Trip Calendar
-        <HelpTip label="About your calendar">Changes to your schedule won’t affect the generated route.</HelpTip>
+        <HelpTip label="About your calendar">Changes to your schedule won’t affect the suggested route.</HelpTip>
       </h2>
 
       <div className="cp-date-controls">

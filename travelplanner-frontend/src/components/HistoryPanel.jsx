@@ -97,7 +97,7 @@ export default function HistoryPanel({ apiBase, tripId, changedBy, onRestored, g
                   disabled={busyVersion !== null}
                   onClick={event => setPendingRestore({ versionNumber: v.versionNumber, fromPointer: event.detail > 0 })}
                 >
-                  {busyVersion === v.versionNumber ? 'Going back...' : 'Go back to this'}
+                  {busyVersion === v.versionNumber ? 'Restoring...' : 'Restore version'}
                 </button>
               )}
             </div>

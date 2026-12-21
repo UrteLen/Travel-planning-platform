@@ -133,20 +133,17 @@ input[type='checkbox'] { accent-color: var(--blue); }
 
 .participant-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 28px; }
 .participant-form .form-field { flex: 1 1 240px; max-width: 420px; }
-.budget-limits-form { margin-top: 16px; margin-bottom: 32px; }
-.budget-limits-form .input-group {
+.budget-limits-form {
+  margin-top: 16px;
+  margin-bottom: 32px;
   display: grid;
-  grid-template-columns: minmax(190px, 1fr) minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  max-width: 600px;
-  width: 100%;
-  text-align: left;
-  font-weight: 600;
 }
+.budget-limits-form .expense-payer { grid-column: 1 / -1; }
 .budget-limits-form input { min-width: 0; width: 100%; }
-.budget-limits-form > button { margin-top: 12px; align-self: flex-start; }
-@media (max-width: 600px) { .budget-limits-form .input-group { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+.budget-limits-form > button { grid-column: 1 / -1; justify-self: start; margin-top: 12px; }
+@media (max-width: 600px) { .budget-limits-form { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- trip bar and menu ---------- */
 .trip-bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
