@@ -8,6 +8,9 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -31,6 +34,17 @@ builder.Services.AddExceptionHandler<VersionNotFoundExceptionHandler>();
 
 builder.Services.AddDbContext<TravelPlannerDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<TravelPlannerDbContext>("database", tags: new[] { "ready" });
+
+builder.Services.AddSingleton<TravelPlannerMetrics>();
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService("travelplanner-api"))
+    .WithMetrics(metrics => metrics
+        .AddAspNetCoreInstrumentation()
+        .AddRuntimeInstrumentation()
+        .AddMeter(TravelPlannerMetrics.MeterName)
+        .AddPrometheusExporter());
 builder.Services.AddScoped<TripService>();
 builder.Services.AddScoped<ITripService>(services => services.GetRequiredService<TripService>());
 builder.Services.AddScoped<ITripSummarySource>(services =>
@@ -157,6 +171,9 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+app.MapPrometheusScrapingEndpoint();
 app.MapControllers();
 
 app.Run();
