@@ -61,7 +61,7 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
             {exporting ? 'Exporting...' : 'Export PDF'}
           </button>
           {plan.length === 0 && (
-            <p id="pdf-route-note" className="text-muted">The PDF won’t include an itinerary.</p>
+            <p id="pdf-route-note" className="text-muted">The PDF won’t include a suggested route.</p>
           )}
         </div>
       </div>

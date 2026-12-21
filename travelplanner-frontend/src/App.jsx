@@ -710,7 +710,7 @@ async function handleGeneratePlan(e) {
         {activeTab === 'categories' && (
           <div>
             <h2>Budget limits</h2>
-            <form onSubmit={handleSetLimits} className="form-grid budget-limits-form">
+            <form onSubmit={handleSetLimits} className="budget-limits-form">
               {Object.keys(categoryLimits).map(cat => (
                 <div key={cat} className="form-field">
                   <label htmlFor={`limit-${cat}`}>{cat} (€)</label>
@@ -741,7 +741,7 @@ async function handleGeneratePlan(e) {
   <div>
     <h2>Expenses</h2>
     <BudgetAlerts results={categoryResults} expenses={expensesList} />
-    <form onSubmit={handleAddExpense} className="form-grid budget-limits-form">
+    <form onSubmit={handleAddExpense} className="budget-limits-form">
               <label className="form-field">Amount (€)
               <input
                 type="number"
