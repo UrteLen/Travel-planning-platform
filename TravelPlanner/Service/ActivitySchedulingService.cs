@@ -228,12 +228,17 @@ public class ActivitySchedulingService
                 throw new InvalidOperationException($"Generate a new route before scheduling “{place.Name}”.");
             }
 
-            if (schedule.Any(e => e.Activity.Id == activity.Id && e.StartTime == visit.ArrivalTime))
+            if (schedule.Any(e => e.SourceVisitId == visit.Id
+                || (e.Activity.Id == activity.Id && e.StartTime == visit.ArrivalTime)))
             {
                 continue;
             }
 
-            var entry = new ScheduledActivity(activity, visit.ArrivalTime) { TravelMode = mode };
+            var entry = new ScheduledActivity(activity, visit.ArrivalTime)
+            {
+                SourceVisitId = visit.Id,
+                TravelMode = mode
+            };
             try
             {
                 ValidateActivityTiming(trip, entry, schedule);

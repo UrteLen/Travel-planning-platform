@@ -5,6 +5,7 @@ namespace TravelPlanner.Models;
 public class ScheduledActivity : IHasId
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid? SourceVisitId { get; init; }
     public TripActivity Activity { get; set; }
     public ScheduleTravelMode TravelMode { get; set; }
     public DateTime StartTime { get; set; }

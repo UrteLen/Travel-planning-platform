@@ -41,6 +41,37 @@ public class ApplyRouteIntegrationTests(ApiFactory factory)
         Assert.Equal(2, (await client.GetFromJsonAsync<JsonElement[]>(schedule, ct))!.Length);
     }
 
+    [Fact]
+    public async Task MovedVisit_IsSkippedUntilRemovedFromCalendar()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var client = await factory.CreateLoggedInClientAsync(ct);
+        var trip = await client.CreateTripAsync(ct);
+        await client.AddActivityAsync(trip.Id, "Museum", 54, 25, ct);
+        var start = DateTime.Today.AddDays(3).AddHours(9);
+        using var generated = await client.PostAsJsonAsync($"/api/Plan/{trip.Id}/generate",
+            new GeneratePlanRequest(54, 25, start, ScheduleTravelMode.Walk, "Anna"), ct);
+        generated.EnsureSuccessStatusCode();
+        var visit = Assert.Single((await generated.Content.ReadFromJsonAsync<PlannedVisitResponse[]>(ct))!);
+        var schedule = $"/api/trips/{trip.Id}/scheduled-activities";
+        var apply = $"{schedule}/apply-route/{visit.Id}";
+        (await client.PostAsync(apply, null, ct)).EnsureSuccessStatusCode();
+        var entry = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(schedule, ct))!);
+        var url = $"{schedule}/{entry.GetProperty("id").GetGuid()}";
+        var moved = new UpdateScheduledActivityRequest(start.AddHours(3), ScheduleTravelMode.Drive);
+        (await client.PutAsJsonAsync(url, moved, ct)).EnsureSuccessStatusCode();
+
+        (await client.PostAsync(apply, null, ct)).EnsureSuccessStatusCode();
+        var kept = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(schedule, ct))!);
+        Assert.Equal(visit.Id, kept.GetProperty("sourceVisitId").GetGuid());
+        Assert.Equal(moved.StartTime, kept.GetProperty("startTime").GetDateTime());
+
+        (await client.DeleteAsync(url, ct)).EnsureSuccessStatusCode();
+        (await client.PostAsync(apply, null, ct)).EnsureSuccessStatusCode();
+        var added = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(schedule, ct))!);
+        Assert.Equal(start, added.GetProperty("startTime").GetDateTime());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

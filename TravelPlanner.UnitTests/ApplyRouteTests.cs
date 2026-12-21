@@ -33,23 +33,49 @@ public class ApplyRouteTests
         Assert.Single(trip.ScheduledActivities);
     }
 
-    [Theory]
-    [InlineData("deleted")]
-    [InlineData("changed")]
-    [InlineData("legacy")]
-    [InlineData("closed")]
-    public async Task InvalidVisit_RejectsRoute(string reason)
+    private static (Trip Trip, TripActivity Activity, PlannedVisit Visit) MuseumVisit()
     {
         var activity = new TripActivity("Museum", Category.Activities, new GeoLocation(0, 0), TimeSpan.FromHours(1));
         var trip = new Trip { StartDate = Day, EndDate = Day, Activities = [activity] };
-        var visit = Visit(activity, 9);
-        if (reason == "deleted") trip.Activities.Clear();
-        if (reason == "changed") activity.Duration = TimeSpan.FromHours(2);
-        if (reason == "legacy") visit = visit with { TravelMode = null };
-        if (reason == "closed") activity.WeeklyHours = new WeeklyHours([]);
+        return (trip, activity, Visit(activity, 9));
+    }
 
+    [Fact]
+    public async Task DeletedActivity_RejectsRoute()
+    {
+        var (trip, _, visit) = MuseumVisit();
+        trip.Activities.Clear();
+        await AssertRejectedAsync(trip, visit, "Generate a new route");
+    }
+
+    [Fact]
+    public async Task ChangedDuration_RejectsRoute()
+    {
+        var (trip, activity, visit) = MuseumVisit();
+        activity.Duration = TimeSpan.FromHours(2);
+        await AssertRejectedAsync(trip, visit, "Generate a new route");
+    }
+
+    [Fact]
+    public async Task MissingTravelMode_RejectsLegacyRoute()
+    {
+        var (trip, _, visit) = MuseumVisit();
+        await AssertRejectedAsync(trip, visit with { TravelMode = null }, "Generate a new route");
+    }
+
+    [Fact]
+    public async Task ClosedMuseum_RejectsRoute()
+    {
+        var (trip, activity, visit) = MuseumVisit();
+        activity.WeeklyHours = new WeeklyHours([]);
+        await AssertRejectedAsync(trip, visit, "outside of its opening hours");
+    }
+
+    private async Task AssertRejectedAsync(Trip trip, PlannedVisit visit, string expectedMessage)
+    {
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _service.PrepareRouteAsync(trip, [visit], TestContext.Current.CancellationToken));
+        Assert.Contains(expectedMessage, error.Message);
         Assert.Contains("Museum", error.Message);
         Assert.Empty(trip.ScheduledActivities);
     }
