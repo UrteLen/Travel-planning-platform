@@ -73,6 +73,24 @@ dotnet test --project TravelPlanner.IntegrationTests/TravelPlanner.IntegrationTe
 
 You do not need to start the API or Docker Compose, create a test database, or configure local secrets.
 
+### Health checks and metrics
+
+The API exposes three operational endpoints (no sign-in needed):
+
+| Endpoint | Meaning |
+|---|---|
+| `/health/live` | The process is running. Always `200 Healthy`; it does not check dependencies. |
+| `/health/ready` | The API can serve requests. Checks the PostgreSQL connection and returns `200 Healthy` or `503 Unhealthy`. |
+| `/metrics` | Prometheus text format: ASP.NET Core and runtime metrics plus the custom counter `travelplanner_expenses_added_total` (tagged by `category`). |
+
+To see the metrics in Prometheus and Grafana locally, start the optional monitoring profile and the API:
+
+```sh
+docker compose --profile monitoring up -d
+dotnet run --project TravelPlanner --launch-profile https
+```
+
+Prometheus is at http://localhost:9090 (check **Status > Targets**) and Grafana at http://localhost:3000 (`admin` / `admin`) with Prometheus already configured as a data source. Without `--profile monitoring`, `docker compose up` starts only PostgreSQL.
 ### Deployment
 
 On a deployed backend, supply the key as an environment variable. The double underscore

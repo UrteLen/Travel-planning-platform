@@ -22,7 +22,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         using var scope = Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<TravelPlannerDbContext>().Database.MigrateAsync();
     }
-
+    public Task StopDatabaseAsync() => _db.StopAsync();
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
