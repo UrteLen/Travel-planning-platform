@@ -4,6 +4,7 @@ using TravelPlanner.Models;
 using TravelPlanner.Requests;
 using TravelPlanner.Responses;
 using TravelPlanner.Service;
+using TravelPlanner.Filters;
 using Microsoft.AspNetCore.Authorization;
 
 namespace TravelPlanner.Controllers;
@@ -40,6 +41,8 @@ public class TripController : ControllerBase
         return Ok(ToTripResponse(trip));
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet("{tripId:guid}")]
     public async Task<IActionResult> GetAsync(Guid tripId)
     {

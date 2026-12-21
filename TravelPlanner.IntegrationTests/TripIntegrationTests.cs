@@ -175,13 +175,10 @@ public class TripIntegrationTests
     public async Task Get_UnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
-
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
         using var response = await client.GetAsync($"/api/Trip/{Guid.NewGuid()}", ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-        Assert.Equal("Trip not found", body.GetProperty("error").GetString());
     }
 
     [Fact]
