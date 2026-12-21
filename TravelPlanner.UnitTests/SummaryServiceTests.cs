@@ -16,7 +16,8 @@ public class SummaryServiceTests
 
     public SummaryServiceTests()
     {
-        _service = new SummaryService(_budgetService, _trips, _pdf);
+        _service = new SummaryService(_budgetService, _trips, _pdf,
+            new SettlementService(_budgetService, Substitute.For<ITripService>()));
     }
 
     [Fact]
@@ -97,5 +98,66 @@ public class SummaryServiceTests
         await _service.ExportSummaryAsync(trip.Id);
 
         _budgetService.Received(1).GetCostPerPerson(trip.Budget, 1);
+    }
+
+    [Fact]
+    public async Task ExportSummaryAsync_PassesTheTripDetailsToThePdf()
+    {
+        var trip = new Trip
+        {
+            Name = "Rome trip",
+            Destination = "Rome",
+            StartDate = new DateTime(2026, 12, 1),
+            EndDate = new DateTime(2026, 12, 4),
+            Participants = { new Participant { Name = "Alice" }, new Participant { Name = "Bob" } }
+        };
+        _trips.FindTripForSummaryByIdAsync(trip.Id).Returns(trip);
+        _pdf.ExportToPdf(Arg.Any<TripSummary>()).Returns(new byte[] { 1 });
+
+        await _service.ExportSummaryAsync(trip.Id);
+
+        _pdf.Received(1).ExportToPdf(Arg.Is<TripSummary>(summary =>
+            summary.TripName == "Rome trip"
+            && summary.Destination == "Rome"
+            && summary.Participants!.SequenceEqual(new[] { "Alice", "Bob" })));
+    }
+
+    [Fact]
+    public async Task ExportSummaryAsync_PassesTheScheduleActivitiesExpensesAndBalancesToThePdf()
+    {
+        var Alice = new Participant { Name = "Alice" };
+        var Bob = new Participant { Name = "Bob" };
+        var activity = new TripActivity("Museum", Category.Activities, new GeoLocation(41.9, 12.5),
+            TimeSpan.FromHours(2), 15m);
+        var trip = new Trip
+        {
+            Participants = { Alice, Bob },
+            Activities = { activity },
+            ScheduledActivities =
+            {
+                new ScheduledActivity(activity, new DateTime(2026, 12, 2, 10, 0, 0))
+                {
+                    TravelMode = ScheduleTravelMode.Walk
+                }
+            },
+            Budget = new Budget
+            {
+                Expenses = { new ExpenseEntry(100m, Category.Food, new DateTime(2026, 12, 1), Alice) }
+            }
+        };
+        _trips.FindTripForSummaryByIdAsync(trip.Id).Returns(trip);
+        _budgetService.GetTotalActualSpend(Arg.Any<Budget>()).Returns(100m);
+        _pdf.ExportToPdf(Arg.Any<TripSummary>()).Returns(new byte[] { 1 });
+
+        await _service.ExportSummaryAsync(trip.Id);
+
+        _pdf.Received(1).ExportToPdf(Arg.Is<TripSummary>(summary =>
+            summary.Expenses!.Single().PaidBy == "Alice"
+            && summary.Schedule!.Single().Name == "Museum"
+            && summary.Schedule!.Single().TravelMode == "Walking"
+            && summary.Activities!.Single().Name == "Museum"
+            && summary.Settlements!.Single().From == "Bob"
+            && summary.Settlements!.Single().To == "Alice"
+            && summary.Settlements!.Single().Amount == 50m));
     }
 }
