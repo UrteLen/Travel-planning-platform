@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using TravelPlanner.Requests;
 using TravelPlanner.Service;
+using Microsoft.AspNetCore.Authorization;
+using TravelPlanner.Filters;
 
 namespace TravelPlanner.Controllers;
 
@@ -87,6 +89,8 @@ public class BudgetController : ControllerBase
         return Ok(settlements);
     }
 
+    [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
     [HttpGet("export/{tripId}")]
     public async Task<IActionResult> ExportSummaryAsync(Guid tripId)
     {
