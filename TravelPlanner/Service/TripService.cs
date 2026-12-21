@@ -147,7 +147,7 @@ public class TripService : ITripSummarySource, ITripService
         return await TripsWithDetails()
             .FirstOrDefaultAsync(trip => trip.Id == tripId);
     }
-        public async Task<List<Trip>> FindTripsByUserAsync(Guid userId)
+    public async Task<List<Trip>> FindTripsByUserAsync(Guid userId)
     {
         return await _db.Trips
             .AsNoTracking()
@@ -155,6 +155,14 @@ public class TripService : ITripSummarySource, ITripService
             .Where(trip => trip.Participants.Any(p => p.UserId == userId))
             .OrderByDescending(trip => trip.StartDate)
             .ToListAsync();
+    }
+    public async Task<Trip?> FindTripSnapshotForRoutingAsync(
+        Guid tripId, Guid userId, CancellationToken cancellationToken)
+    {
+        return await _db.Trips.AsNoTracking()
+            .Include(trip => trip.Activities)
+            .SingleOrDefaultAsync(trip => trip.Id == tripId &&
+                trip.Participants.Any(member => member.UserId == userId), cancellationToken);
     }
     public async Task<Trip?> FindTripByIdForUpdateAsync(Guid tripId)
     {

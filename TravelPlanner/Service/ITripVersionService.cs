@@ -10,4 +10,5 @@ public interface ITripVersionService
         List<PlannedVisit> plan,
         List<TripActivity> activities,
         string changedBy);
+    Task<TripVersion> RestoreAsync(Guid tripId, int versionNumber, string changedBy);
 }
