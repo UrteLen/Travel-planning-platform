@@ -106,7 +106,7 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
       )}
 
       <div className="summary-section">
-        <h3>Generated Route</h3>
+        <h3>Suggested Route</h3>
         {plan.length > 0 && (
           <p className="text-muted">The PDF includes this route. Your manual schedule is in Calendar.</p>
         )}
@@ -123,7 +123,7 @@ export default function SummaryPanel({ apiBase, trip, summary, plan, expenses })
               </li>
             ))}
           </ul>
-        ) : <p className="text-muted">No itinerary generated yet.</p>}
+        ) : <p className="text-muted">No route generated yet.</p>}
       </div>
 
       <div className="summary-section">
