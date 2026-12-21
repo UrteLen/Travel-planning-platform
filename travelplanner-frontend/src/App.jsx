@@ -227,6 +227,17 @@ export default function App() {
     }
   }
 
+    async function findMyParticipantId(tripId) {
+    try {
+      const res = await fetch(`${API_BASE}/trip/mine`);
+      if (!res.ok) return '';
+      const trips = await res.json();
+      return trips.find(t => t.id === tripId)?.participantId || '';
+    } catch {
+      return '';
+    }
+  }
+
   async function handleJoinTrip(e) {
     e.preventDefault();
     const inviteCode = joinForm.inviteCode.trim();
@@ -254,6 +265,9 @@ export default function App() {
       if (!res.ok) throw new Error(await readError(res));
       const data = await res.json();
       if (session !== sessionRef.current) return;
+      const myParticipantId = await findMyParticipantId(data.id);
+      if (session !== sessionRef.current) return;
+      handleTripLoaded(data, participantName, myParticipantId);
       handleTripLoaded(data, participantName);
       setJoinForm({ inviteCode: '', participantName: '' });
     } catch (err) {
