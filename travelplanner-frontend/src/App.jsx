@@ -81,15 +81,16 @@ export default function App() {
       .finally(() => { if (!cancelled) setAuthChecked(true); });
     return () => { cancelled = true; };
   }, []);
-    function logout() {
-      sessionRef.current += 1;
-      requestIdRef.current += 1;
-      clearAuth();
-      setAuthState(null);
-      setCurrentTrip(null);
-      setMyTrips(null);
-      setMyTripsError('');
-    }
+  function logout() {
+    sessionRef.current += 1;
+    requestIdRef.current += 1;
+    clearAuth();
+    setAuthState(null);
+    setCurrentTrip(null);
+    setMyTrips(null);
+    setMyTripsError('');
+    setActiveParticipantId('');
+  }
   useEffect(() => {
     if (!auth || !authChecked || currentTrip) return;
     let cancelled = false;
