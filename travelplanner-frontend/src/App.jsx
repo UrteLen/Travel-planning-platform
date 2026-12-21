@@ -39,7 +39,10 @@ const TAB_ITEMS = [
 
 export default function App() {
   const [currentTrip, setCurrentTrip] = useState(null);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [{ activeTab, recommendation }, setTab] = useState({ activeTab: 'overview' });
+  function setActiveTab(activeTab, recommendation) {
+    setTab({ activeTab, recommendation });
+  }
   const [activeParticipantId, setActiveParticipantId] = useState('');
   const [scheduleRevision, setScheduleRevision] = useState(0);
   const [calendarFocus, setCalendarFocus] = useState('');
@@ -772,6 +775,7 @@ async function handleGeneratePlan(e) {
           <div>
             <h2>Things to do</h2>
             <ActivitiesPanel
+                recommendation={recommendation}
                 tripId={currentTrip.id}
                 participants={participantsList}
                 participantId={activeParticipantId}
@@ -875,7 +879,11 @@ async function handleGeneratePlan(e) {
         )}
 
         {activeTab === 'recommendations' && (
-          <RecommendationsPanel apiBase={API_BASE} trip={currentTrip} />
+          <RecommendationsPanel
+            apiBase={API_BASE}
+            trip={currentTrip}
+            onAddActivity={place => setActiveTab('activities', place)}
+          />
         )}
 
         {activeTab === 'checklist' && (

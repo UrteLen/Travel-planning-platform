@@ -39,4 +39,6 @@
 
 @media (max-width: 800px) {
   .rec-filters { grid-template-columns: minmax(0, 1fr); }
+  .rec-place-info { flex-basis: 100%; }
+  .rec-place > .btn-outline, .rec-place > .btn-secondary { flex: 1 1 auto; }
 }

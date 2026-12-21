@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { readError } from '../apiError';
 import PlaceAutocomplete from './PlaceAutocomplete';
+import usePlaceSelection from './usePlaceSelection';
 import './RecommendationsPanel.css';
 
 const PAGE_SIZE = 5;
@@ -35,7 +36,7 @@ function startingCity(trip) {
   return { name: trip.destination, latitude: trip.destinationLatitude, longitude: trip.destinationLongitude };
 }
 
-export default function RecommendationsPanel({ apiBase, trip }) {
+export default function RecommendationsPanel({ apiBase, trip, onAddActivity }) {
   const [query, setQuery] = useState(trip.destination || '');
   const [city, setCity] = useState(() => startingCity(trip));
   const [category, setCategory] = useState('Food');
@@ -44,6 +45,12 @@ export default function RecommendationsPanel({ apiBase, trip }) {
   const [loaded, setLoaded] = useState({});
   const [failure, setFailure] = useState({ key: null, message: '' });
   const [shown, setShown] = useState({ key: null, count: PAGE_SIZE });
+
+  const { choose, resolving, error } = usePlaceSelection({
+    apiBase, resource: 'places', includeHours: true,
+    onSelect: (location, place) => onAddActivity({ ...place, latitude: location.latitude, longitude: location.longitude,
+      weeklyHours: location.weeklyHours, category })
+  });
 
   const loadKey = city ? `${city.latitude}|${city.longitude}|${category}` : null;
   const entry = loadKey ? loaded[loadKey] : undefined;
@@ -88,6 +95,7 @@ export default function RecommendationsPanel({ apiBase, trip }) {
   return (
     <div>
       <h2>Recommendations</h2>
+      {error && <p className="panel-error" role="alert">{error}</p>}
       {failed && <p className="panel-error">{failure.message}</p>}
 
       <div className="rec-filters">
@@ -154,6 +162,15 @@ export default function RecommendationsPanel({ apiBase, trip }) {
                       : 'No rating yet'}
                   </div>
                 </div>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  disabled={Boolean(resolving)}
+                  aria-label={`Add activity: ${place.name}`}
+                  onClick={() => choose(place)}
+                >
+                  {resolving === place.placeId ? 'Loading…' : 'Add activity'}
+                </button>
                 <a
                   className="btn-secondary"
                   href={`https://www.google.com/maps/search/?api=1&query=Google&query_place_id=${encodeURIComponent(place.placeId)}`}
