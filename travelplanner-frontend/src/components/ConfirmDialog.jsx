@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
-export default function ConfirmDialog({ title, children, confirmLabel, danger = false, onCancel, onConfirm }) {
+export default function ConfirmDialog({ title, children, confirmLabel, danger = false, fromPointer, onCancel, onConfirm }) {
+  const [hideInitialFocus, setHideInitialFocus] = useState(fromPointer);
   const dialog = useRef(null);
   const id = useId();
 
@@ -15,7 +16,10 @@ export default function ConfirmDialog({ title, children, confirmLabel, danger = 
       <h2 id={id}>{title}</h2>
       <p id={id + '-description'}>{children}</p>
       <form method="dialog">
-        <button className="btn-secondary" value="cancel">Cancel</button>
+        <button className="btn-secondary" value="cancel"
+                data-hide-focus={hideInitialFocus}
+                onKeyDown={() => setHideInitialFocus(false)}
+                onBlur={() => setHideInitialFocus(false)}>Cancel</button>
         <button className={danger ? 'btn-primary btn-danger' : 'btn-primary'} value="confirm">{confirmLabel}</button>
       </form>
     </dialog>

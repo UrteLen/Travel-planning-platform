@@ -59,7 +59,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
   const [editingId, setEditingId] = useState('');
   const [editStart, setEditStart] = useState('');
   const [editTravelMode, setEditTravelMode] = useState('Walk');
-  const [entryToRemove, setEntryToRemove] = useState(null);
+  const [pendingRemoval, setPendingRemoval] = useState(null);
   const [busyId, setBusyId] = useState('');
 
   useEffect(() => {
@@ -136,7 +136,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
   }
 
   async function removeActivity(entry) {
-    setEntryToRemove(null);
+    setPendingRemoval(null);
     setBusyId(entry.id);
     setError('');
     setMessage('');
@@ -155,11 +155,12 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
 
   return (
     <section className="cp-shell" aria-label="Trip calendar">
-      {entryToRemove && (
-        <ConfirmDialog title="Remove from calendar?" confirmLabel="Remove" danger
-                       onCancel={() => setEntryToRemove(null)}
-                       onConfirm={() => removeActivity(entryToRemove)}>
-          Remove “{entryToRemove.activity?.name || 'Activity'}” from the calendar? The activity will stay in Things to do.
+      {pendingRemoval && (
+        <ConfirmDialog fromPointer={pendingRemoval.fromPointer}
+                       title="Remove from calendar?" confirmLabel="Remove" danger
+                       onCancel={() => setPendingRemoval(null)}
+                       onConfirm={() => removeActivity(pendingRemoval.entry)}>
+          Remove “{pendingRemoval.entry.activity?.name || 'Activity'}” from the calendar? The activity will stay in Things to do.
         </ConfirmDialog>
       )}
       <h2 className="heading-with-help">Trip Calendar
@@ -199,7 +200,7 @@ export default function CalendarPanel({ tripId, startDate, endDate, focusDate, p
                       {editingId === entry.id ? 'Cancel' : 'Edit'}
                     </button>
                     <button type="button" className="btn-secondary btn-danger" disabled={Boolean(busyId)}
-                            onClick={() => setEntryToRemove(entry)}>
+                            onClick={event => setPendingRemoval({ entry, fromPointer: event.detail > 0 })}>
                       {busyId === entry.id ? 'Working...' : 'Remove'}
                     </button>
                   </div>
