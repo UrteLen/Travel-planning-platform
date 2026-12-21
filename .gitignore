@@ -481,3 +481,9 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 .DS_Store
+
+CoverageResults/
+CoverageReport/
+CoverageCombined/
+TestResults/
+api.cobertura.xml
