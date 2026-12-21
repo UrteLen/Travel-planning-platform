@@ -11,15 +11,15 @@ namespace TravelPlanner.Service;
 
 public class PlanService
 {
-    private readonly TripService _tripService;
+    private readonly ITripService _tripService;
     private readonly DayPlanningService _dayPlanningService;
-    private readonly TripVersionService _versionService;
+    private readonly ITripVersionService _versionService;
     private readonly TravelPlannerDbContext _db;
 
     public PlanService(
-        TripService tripService,
+        ITripService tripService,
         DayPlanningService dayPlanningService,
-        TripVersionService versionService,
+        ITripVersionService versionService,
         TravelPlannerDbContext db)
     {
         _tripService = tripService;
@@ -31,11 +31,7 @@ public class PlanService
     public async Task<List<PlannedVisit>?> GeneratePlanAsync(
         Guid tripId, Guid userId, GeneratePlanRequest request, CancellationToken cancellationToken)
     {
-        // Do not hold a database lock while waiting for Google Routes.
-        var snapshot = await _db.Trips.AsNoTracking()
-            .Include(trip => trip.Activities)
-            .SingleOrDefaultAsync(trip => trip.Id == tripId &&
-                trip.Participants.Any(member => member.UserId == userId), cancellationToken);
+        var snapshot = await _tripService.FindTripSnapshotForRoutingAsync(tripId, userId, cancellationToken);
         if (snapshot is null)
         {
             return null;
