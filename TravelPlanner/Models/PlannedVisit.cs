@@ -1,9 +1,12 @@
+using TravelPlanner.Enums;
+
 namespace TravelPlanner.Models;
 
 public record PlannedVisit(Place Place, DateTime ArrivalTime, DateTime DepartureTime)
     : IComparable<PlannedVisit>
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+    public ScheduleTravelMode? TravelMode { get; init; }
     private PlannedVisit() : this(null!, default, default)
     {
     }

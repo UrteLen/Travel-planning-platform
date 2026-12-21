@@ -9,13 +9,6 @@ namespace TravelPlanner.UnitTests;
 
 public class PDFExportServiceTests
 {
-    private static Place CreatePlace(string name) => new()
-    {
-        Name = name,
-        Location = new GeoLocation(41.9, 12.5),
-        VisitDuration = TimeSpan.FromHours(1)
-    };
-
     [Fact]
     public void ExportToPdf_ReturnsAPdfDocument()
     {
@@ -27,11 +20,6 @@ public class PDFExportServiceTests
             new List<CategoryBudgetResult>
             {
                 new(Category.Food, 100m, 30m, BudgetStatus.Ok)
-            },
-            new List<PlannedVisit>
-            {
-                new(CreatePlace("Pantheon"), day.AddHours(14), day.AddHours(15)),
-                new(CreatePlace("Forum"), day.AddHours(9), day.AddHours(11))
             },
             day);
 
@@ -49,7 +37,6 @@ public class PDFExportServiceTests
             0m,
             0m,
             new List<CategoryBudgetResult>(),
-            new List<PlannedVisit>(),
             DateTime.Now);
 
         var bytes = new PDFExportService().ExportToPdf(summary);
@@ -66,7 +53,6 @@ public class PDFExportServiceTests
             100m,
             50m,
             new List<CategoryBudgetResult>(),
-            new List<PlannedVisit>(),
             day,
             Schedule: new List<SummaryScheduledItem>
             {

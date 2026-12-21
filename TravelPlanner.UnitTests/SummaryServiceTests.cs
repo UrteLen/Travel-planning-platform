@@ -24,7 +24,6 @@ public class SummaryServiceTests
     public void GenerateSummary_UsesTheNumbersFromTheBudgetService()
     {
         var budget = new Budget();
-        var plan = new List<PlannedVisit>();
         var breakdown = new List<CategoryBudgetResult>
         {
             new(Category.Food, 100m, 30m, BudgetStatus.Ok),
@@ -35,13 +34,12 @@ public class SummaryServiceTests
         _budgetService.GetCostPerPerson(budget, 3).Returns(10m);
         _budgetService.CheckAllCategories(budget).Returns(breakdown);
 
-        var summary = _service.GenerateSummary(budget, plan, 3);
+        var summary = _service.GenerateSummary(budget, 3);
 
         Assert.Equal(150m, summary.TotalPlannedBudget);
         Assert.Equal(30m, summary.TotalActualSpend);
         Assert.Equal(10m, summary.CostPerPerson);
         Assert.Same(breakdown, summary.CategoryBreakdown);
-        Assert.Same(plan, summary.Itinerary);
     }
 
     [Fact]
@@ -49,7 +47,7 @@ public class SummaryServiceTests
     {
         var budget = new Budget();
 
-        _service.GenerateSummary(budget, new List<PlannedVisit>());
+        _service.GenerateSummary(budget);
 
         _budgetService.Received(1).GetCostPerPerson(budget, 1);
     }
@@ -57,7 +55,7 @@ public class SummaryServiceTests
     [Fact]
     public void GenerateSummary_SetsGeneratedAtToNow()
     {
-        var summary = _service.GenerateSummary(new Budget(), new List<PlannedVisit>());
+        var summary = _service.GenerateSummary(new Budget());
 
         Assert.InRange(summary.GeneratedAt, DateTime.Now.AddMinutes(-1), DateTime.Now.AddMinutes(1));
     }
@@ -125,6 +123,7 @@ public class SummaryServiceTests
     [Fact]
     public async Task ExportSummaryAsync_PassesTheScheduleActivitiesExpensesAndBalancesToThePdf()
     {
+        var tripDay = new DateTime(2026, 12, 2);
         var Alice = new Participant { Name = "Alice" };
         var Bob = new Participant { Name = "Bob" };
         var activity = new TripActivity("Museum", Category.Activities, new GeoLocation(41.9, 12.5),
@@ -133,6 +132,7 @@ public class SummaryServiceTests
         {
             Participants = { Alice, Bob },
             Activities = { activity },
+            Plan = { new PlannedVisit(new Place { Name = "Unconfirmed" }, tripDay, tripDay.AddHours(1)) },
             ScheduledActivities =
             {
                 new ScheduledActivity(activity, new DateTime(2026, 12, 2, 10, 0, 0))

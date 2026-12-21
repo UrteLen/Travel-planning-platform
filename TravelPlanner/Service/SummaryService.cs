@@ -34,7 +34,7 @@ public class SummaryService
         }
 
         int participantCount = Math.Max(1, trip.Participants.Count);
-        var summary = GenerateSummary(trip.Budget, trip.Plan, participantCount) with
+        var summary = GenerateSummary(trip.Budget, participantCount) with
         {
             TripName = trip.Name,
             Destination = trip.Destination,
@@ -50,14 +50,14 @@ public class SummaryService
         return _pdfExportService.ExportToPdf(summary);
     }
 
-    public TripSummary GenerateSummary(Budget budget, List<PlannedVisit> itinerary, int numberOfParticipants = 1)
+    public TripSummary GenerateSummary(Budget budget, int numberOfParticipants = 1)
     {
         decimal totalPlanned = _budgetService.GetTotalPlannedBudget(budget);
         decimal totalActual = _budgetService.GetTotalActualSpend(budget);
         decimal costPerPerson = _budgetService.GetCostPerPerson(budget, numberOfParticipants);
         List<CategoryBudgetResult> breakdown = _budgetService.CheckAllCategories(budget);
 
-        return new TripSummary(totalPlanned, totalActual, costPerPerson, breakdown, itinerary, DateTime.Now);
+        return new TripSummary(totalPlanned, totalActual, costPerPerson, breakdown, DateTime.Now);
     }
 
     private static List<SummaryScheduledItem> ToScheduleItems(Trip trip)

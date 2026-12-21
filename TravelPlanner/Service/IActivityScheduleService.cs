@@ -10,6 +10,8 @@ public interface IActivityScheduleService
         Guid tripId,
         DateTime? date);
 
+    Task<int> ApplyRouteAsync(Guid tripId, Guid firstVisitId, CancellationToken cancellationToken);
+
     Task<ScheduledActivity> ScheduleActivityAsync(
         Guid tripId,
         Guid activityId,

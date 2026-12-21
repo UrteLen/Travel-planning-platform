@@ -40,9 +40,17 @@ public class DayPlanningService
                     : await _travelTimeEstimator.EstimateAsync(
                         currentLocation, place.Location, travelMode, currentTime, timeZone, cancellationToken);
 
-                if (_scheduler.TrySchedule(currentTime + travelTime, place, out var start, out var end))
+                // PostgreSQL stores microseconds. Never truncate an arrival into the preceding travel leg.
+                var arrival = currentTime + travelTime;
+                var remainder = arrival.Ticks % TimeSpan.TicksPerMicrosecond;
+                if (remainder != 0)
                 {
-                    next = new PlannedVisit(place, start, end);
+                    arrival = arrival.AddTicks(TimeSpan.TicksPerMicrosecond - remainder);
+                }
+
+                if (_scheduler.TrySchedule(arrival, place, out var start, out var end))
+                {
+                    next = new PlannedVisit(place, start, end) { TravelMode = travelMode };
                     break;
                 }
             }

@@ -210,6 +210,64 @@ public class ActivitySchedulingService
             from.Activity.Location, to.Activity.Location, to.TravelMode, from.EndTime, timeZone, cancellationToken);
     }
 
+    public async Task<List<ScheduledActivity>> PrepareRouteAsync(
+        Trip trip, IEnumerable<PlannedVisit> visits, CancellationToken cancellationToken)
+    {
+        var schedule = new List<ScheduledActivity>(trip.ScheduledActivities);
+        var additions = new List<ScheduledActivity>();
+        foreach (var visit in visits)
+        {
+            var place = visit.Place;
+            var activity = trip.Activities.SingleOrDefault(a => a.Id == place.SourceActivityId);
+            if (activity is null || visit.TravelMode is not { } mode
+                || activity.Name != place.Name || !activity.Location.Equals(place.Location)
+                || activity.Duration != place.VisitDuration
+                || (activity.OpeningTime ?? TimeSpan.Zero) != place.OpeningTime
+                || (activity.ClosingTime ?? TimeSpan.Zero) != place.ClosingTime)
+            {
+                throw new InvalidOperationException($"Generate a new route before scheduling “{place.Name}”.");
+            }
+
+            if (schedule.Any(e => e.Activity.Id == activity.Id
+                && (e.SourceVisitId.HasValue || e.StartTime == visit.ArrivalTime)))
+            {
+                continue;
+            }
+
+            var entry = new ScheduledActivity(activity, visit.ArrivalTime)
+            {
+                SourceVisitId = visit.Id,
+                TravelMode = mode
+            };
+            try
+            {
+                ValidateActivityTiming(trip, entry, schedule);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new InvalidOperationException($"“{activity.Name}” at {entry.StartTime:dd MMM HH:mm}: {ex.Message}", ex);
+            }
+            additions.Add(entry);
+            schedule.Add(entry);
+        }
+
+        // Check only the new connections in the final timetable, once per leg.
+        var ordered = schedule.OrderBy(e => e.StartTime).ToList();
+        var added = additions.ToHashSet();
+        foreach (var (from, to) in ordered.Zip(ordered.Skip(1)))
+        {
+            if (!added.Contains(from) && !added.Contains(to)) continue;
+            var travel = await EstimateTravelAsync(trip, from, to, cancellationToken);
+            if (HasTravelTimeConflict(from, to, travel))
+            {
+                throw new InvalidOperationException(
+                    $"Not enough travel time between “{from.Activity.Name}” and “{to.Activity.Name}”.");
+            }
+        }
+
+        return additions;
+    }
+
     public async Task<ScheduledActivity> ScheduleActivityAsync(
         Trip trip,
         TripActivity activity,

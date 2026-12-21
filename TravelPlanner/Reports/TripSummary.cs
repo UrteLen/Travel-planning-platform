@@ -8,7 +8,6 @@ public record TripSummary(
     decimal TotalActualSpend,
     decimal CostPerPerson,
     List<CategoryBudgetResult> CategoryBreakdown,
-    List<PlannedVisit> Itinerary,
     DateTime GeneratedAt,
     string TripName = "",
     string Destination = "",

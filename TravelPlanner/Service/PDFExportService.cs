@@ -29,7 +29,6 @@ public class PDFExportService : IPDFExportService
                     column.Item().Element(content => ComposeHeader(content, summary));
                     column.Item().Element(content => ComposeTotals(content, summary));
                     column.Item().Element(content => ComposeSchedule(content, summary));
-                    column.Item().Element(content => ComposeItinerary(content, summary));
                     column.Item().Element(content => ComposeActivities(content, summary));
                     column.Item().Element(content => ComposeBudget(content, summary));
                     column.Item().Element(content => ComposeExpenses(content, summary));
@@ -106,11 +105,11 @@ public class PDFExportService : IPDFExportService
     {
         container.Column(column =>
         {
-            SectionTitle(column, "Schedule");
+            SectionTitle(column, "Trip Schedule");
 
             if (summary.Schedule is not { Count: > 0 })
             {
-                column.Item().Text("Nothing has been scheduled in the calendar yet.").FontColor(Colors.Grey.Darken1);
+                column.Item().Text("No activities scheduled yet.").FontColor(Colors.Grey.Darken1);
                 return;
             }
 
@@ -133,35 +132,6 @@ public class PDFExportService : IPDFExportService
                                 .FontSize(9)
                                 .FontColor(Colors.Grey.Darken1);
                         });
-                    });
-                }
-            }
-        });
-    }
-
-    private static void ComposeItinerary(IContainer container, TripSummary summary)
-    {
-        container.Column(column =>
-        {
-            SectionTitle(column, "Suggested route");
-
-            if (summary.Itinerary is not { Count: > 0 })
-            {
-                column.Item().Text("No route has been generated yet.").FontColor(Colors.Grey.Darken1);
-                return;
-            }
-
-            foreach (var day in summary.Itinerary.Order().GroupBy(visit => visit.ArrivalTime.Date))
-            {
-                column.Item().PaddingTop(8).PaddingBottom(4)
-                    .Text(day.Key.ToString("dddd, d MMMM yyyy", English)).SemiBold();
-
-                foreach (var visit in day)
-                {
-                    column.Item().Element(BodyCell).Row(row =>
-                    {
-                        row.ConstantItem(100).Text($"{visit.ArrivalTime:HH:mm} – {visit.DepartureTime:HH:mm}");
-                        row.RelativeItem().Text(visit.Place.Name);
                     });
                 }
             }

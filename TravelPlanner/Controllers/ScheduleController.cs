@@ -59,6 +59,34 @@ public class ScheduleController : ControllerBase
     }
 
     [Authorize]
+    [TypeFilter(typeof(ScheduleTripMemberFilter))]
+    [HttpPost("apply-route/{firstVisitId:guid}")]
+    public async Task<IActionResult> ApplyRouteAsync(Guid tripId, Guid firstVisitId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var added = await _activityManagementService.ApplyRouteAsync(tripId, firstVisitId, cancellationToken);
+            return Ok(new { added });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(ex.Message);
+        }
+        catch (TravelTimeUnavailableException ex)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, ex.Message);
+        }
+        catch (OverflowException)
+        {
+            return BadRequest("Travel time is too large. Check the activity locations.");
+        }
+    }
+
+    [Authorize]
     [HttpPost("travel-time-preview")]
     public async Task<IActionResult> PreviewTravelTimeAsync(Guid tripId, [FromBody] TravelTimePreviewRequest request)
     {

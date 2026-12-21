@@ -353,6 +353,41 @@ public class ActivityManagementService : IActivityScheduleService, ITripActivity
         await transaction.CommitAsync();
     }
 
+    public async Task<int> ApplyRouteAsync(Guid tripId, Guid firstVisitId, CancellationToken cancellationToken)
+    {
+        // Generation and restoration both create fresh visit IDs. Bind confirmation to the route shown.
+        var route = _db.Trips.AsNoTracking().Where(t => t.Id == tripId)
+            .SelectMany(t => t.Plan).OrderBy(v => v.ArrivalTime);
+        var visits = await route.Include(v => v.Place).ToListAsync(cancellationToken);
+        if (visits.Count == 0 || visits[0].Id != firstVisitId)
+        {
+            throw new InvalidOperationException("The suggested route changed. Reopen the trip to review it.");
+        }
+
+        var snapshot = await ReadTripScheduleAsync(tripId, cancellationToken: cancellationToken);
+        var additions = await _activitySchedulingService.PrepareRouteAsync(snapshot, visits, cancellationToken);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var trip = await FindTripForUpdateAsync(tripId)
+            ?? throw new KeyNotFoundException("Trip not found.");
+        EnsureScheduleUnchanged(CaptureSchedule(snapshot), trip);
+        if (!await route.AnyAsync(v => v.Id == firstVisitId, cancellationToken)
+            || !PlanService.HasSameRouteInputs(snapshot, trip))
+        {
+            throw new InvalidOperationException("The route or activities changed. Review the route and try again.");
+        }
+
+        foreach (var entry in additions)
+        {
+            entry.Activity = trip.Activities.Single(a => a.Id == entry.Activity.Id);
+            trip.ScheduledActivities.Add(entry);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return additions.Count;
+    }
+
     public async Task<ScheduledActivity> ScheduleActivityAsync(
         Guid tripId,
         Guid activityId,

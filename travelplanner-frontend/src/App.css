@@ -274,6 +274,7 @@ input[type='checkbox'] { accent-color: var(--blue); }
 .error-banner.is-warning { background: #fdefd3; color: #7a4b00; }
 
 /* ---------- lists and tables ---------- */
+.route-details { margin-bottom: 10px; }
 .list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .list-item {
   overflow-wrap: anywhere;
