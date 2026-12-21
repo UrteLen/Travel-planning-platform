@@ -84,15 +84,16 @@ export default function App() {
       .finally(() => { if (!cancelled) setAuthChecked(true); });
     return () => { cancelled = true; };
   }, []);
-    function logout() {
-      sessionRef.current += 1;
-      requestIdRef.current += 1;
-      clearAuth();
-      setAuthState(null);
-      setCurrentTrip(null);
-      setMyTrips(null);
-      setMyTripsError('');
-    }
+  function logout() {
+    sessionRef.current += 1;
+    requestIdRef.current += 1;
+    clearAuth();
+    setAuthState(null);
+    setCurrentTrip(null);
+    setMyTrips(null);
+    setMyTripsError('');
+    setActiveParticipantId('');
+  }
   useEffect(() => {
     if (!auth || !authChecked || currentTrip) return;
     let cancelled = false;
@@ -229,7 +230,18 @@ export default function App() {
     }
   }
 
-  async function handleJoinTrip(e) {
+    async function findMyParticipantId(tripId) {
+    try {
+      const res = await fetch(`${API_BASE}/trip/mine`);
+      if (!res.ok) return '';
+      const trips = await res.json();
+      return trips.find(t => t.id === tripId)?.participantId || '';
+    } catch {
+      return '';
+    }
+  }
+
+    async function handleJoinTrip(e) {
     e.preventDefault();
     const inviteCode = joinForm.inviteCode.trim();
     const participantName = auth.displayName;
@@ -256,8 +268,19 @@ export default function App() {
       if (!res.ok) throw new Error(await readError(res));
       const data = await res.json();
       if (session !== sessionRef.current) return;
-      handleTripLoaded(data, participantName);
+
+      const myParticipantId = await findMyParticipantId(data.id);
+      if (session !== sessionRef.current) return;
       setJoinForm({ inviteCode: '', participantName: '' });
+
+      if (!myParticipantId) {
+        setMyTrips(null);
+        setMyTripsReload(n => n + 1);
+        setErrorMessage('You joined the trip, but we could not select your participant. Open the trip from Your trips.');
+        return;
+      }
+
+      handleTripLoaded(data, '', myParticipantId);
     } catch (err) {
       if (session === sessionRef.current) setErrorMessage(err.message);
     } finally {
@@ -777,9 +800,7 @@ async function handleGeneratePlan(e) {
             <ActivitiesPanel
                 recommendation={recommendation}
                 tripId={currentTrip.id}
-                participants={participantsList}
                 participantId={activeParticipantId}
-                onParticipantChange={setActiveParticipantId}
                 tripStartDate={currentTrip.startDate}
                 tripEndDate={currentTrip.endDate}
                 onScheduleChange={() => setScheduleRevision(value => value + 1)}
