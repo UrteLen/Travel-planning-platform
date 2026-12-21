@@ -142,20 +142,57 @@ public class ActivityVotingIntegrationTests
 
         return auth.Token;
     }
+    private static async Task<Guid> AddActivityAsync(
+        HttpClient client, Guid tripId, CancellationToken ct)
+    {
+        using var response = await client.PostAsJsonAsync(
+            $"/api/trips/{tripId}/activities",
+            new AddActivityRequest(
+                Name: "Museum",
+                Category: "Activities",
+                Latitude: 54.6872,
+                Longitude: 25.2797,
+                DurationHours: 1),
+            ct);
+        response.EnsureSuccessStatusCode();
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        return body.GetProperty("id").GetGuid();
+    }
 
     [Fact]
-    public async Task Vote_ForAnotherUsersParticipant_ReturnsNotFound()
+    public async Task Vote_ForAnotherUsersParticipant_ReturnsNotFoundAndLeavesTheOwnerAbleToVote()
     {
         var ct = TestContext.Current.CancellationToken;
         using var organizer = await _factory.CreateLoggedInClientAsync(ct);
         var trip = await organizer.CreateTripAsync(ct);
+        var activityId = await AddActivityAsync(organizer, trip.Id, ct);
+        using var outsider = await _factory.CreateLoggedInClientAsync(ct);
+        var url = $"/api/trips/{trip.Id}/activities/{activityId}/votes/{trip.OrganizerId}";
+
+        using var rejected = await outsider.PutAsJsonAsync(url, new VoteRequest(VoteType.Upvote), ct);
+        using var accepted = await organizer.PutAsJsonAsync(url, new VoteRequest(VoteType.Upvote), ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, rejected.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+    }
+
+    [Fact]
+    public async Task RemoveVote_ForAnotherUsersParticipant_ReturnsNotFoundAndKeepsTheVote()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var organizer = await _factory.CreateLoggedInClientAsync(ct);
+        var trip = await organizer.CreateTripAsync(ct);
+        var activityId = await AddActivityAsync(organizer, trip.Id, ct);
+        var url = $"/api/trips/{trip.Id}/activities/{activityId}/votes/{trip.OrganizerId}";
+        (await organizer.PutAsJsonAsync(url, new VoteRequest(VoteType.Upvote), ct)).EnsureSuccessStatusCode();
         using var outsider = await _factory.CreateLoggedInClientAsync(ct);
 
-        using var response = await outsider.PutAsJsonAsync(
-            $"/api/trips/{trip.Id}/activities/{Guid.NewGuid()}/votes/{trip.OrganizerId}",
-            new VoteRequest(VoteType.Upvote),
-            ct);
+        using var rejected = await outsider.DeleteAsync(url, ct);
+        using var removed = await organizer.DeleteAsync(url, ct);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, rejected.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
     }
 }
+

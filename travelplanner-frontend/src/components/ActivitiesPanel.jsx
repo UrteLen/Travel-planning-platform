@@ -97,7 +97,7 @@ function initialScheduleTime(startDate, endDate) {
 }
 
 export default function ActivitiesPanel({
-  tripId, participants = [], participantId, onParticipantChange,
+  tripId, participantId,
   tripStartDate, tripEndDate,
   onScheduleChange, onOpenCalendar
 }) {
@@ -559,15 +559,6 @@ export default function ActivitiesPanel({
           <option value="price">Sort: Cost</option>
         </select>
         </label>
-        {participants.length > 1 && (
-          <label className="ap-filter-field">Voting As
-          <select aria-label="Vote as participant" value={participantId || ''}
-                  onChange={e => onParticipantChange?.(e.target.value)}>
-            <option value="">Select participant</option>
-            {participants.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-          </select>
-          </label>
-        )}
       </div>
       {loading && <p className="text-muted ap-empty">Loading activities...</p>}
       {!loading && activities.length === 0 && <p className="text-muted ap-empty">No activities added yet.</p>}

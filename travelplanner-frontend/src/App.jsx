@@ -774,9 +774,7 @@ async function handleGeneratePlan(e) {
             <h2>Things to do</h2>
             <ActivitiesPanel
                 tripId={currentTrip.id}
-                participants={participantsList}
                 participantId={activeParticipantId}
-                onParticipantChange={setActiveParticipantId}
                 tripStartDate={currentTrip.startDate}
                 tripEndDate={currentTrip.endDate}
                 onScheduleChange={() => setScheduleRevision(value => value + 1)}
