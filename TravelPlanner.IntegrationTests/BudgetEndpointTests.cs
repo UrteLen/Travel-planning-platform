@@ -196,7 +196,7 @@ public class BudgetEndpointTests
     public async Task Export_ForUnknownTrip_ReturnsNotFound()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var client = _factory.CreateClient();
+        using var client = await _factory.CreateLoggedInClientAsync(ct);
 
         using var response = await client.GetAsync($"/api/Budget/export/{Guid.NewGuid()}", ct);
 

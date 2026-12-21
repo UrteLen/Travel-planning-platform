@@ -134,8 +134,12 @@ public class TripService : ITripSummarySource, ITripService
         return await _db.Trips
             .AsNoTracking()
             .Include(trip => trip.Participants)
+            .Include(trip => trip.Activities)
+            .Include(trip => trip.ScheduledActivities)
+                .ThenInclude(scheduledActivity => scheduledActivity.Activity)
             .Include(trip => trip.Budget)
                 .ThenInclude(budget => budget.Expenses)
+                    .ThenInclude(expense => expense.Participant)
             .Include(trip => trip.Plan)
                 .ThenInclude(visit => visit.Place)
             .AsSplitQuery()
