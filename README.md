@@ -52,12 +52,6 @@ The tables are created and updated automatically when the API starts, so you do 
 
 Stop the database with `docker compose down` (your data is kept).
 
-The tables are created and updated automatically when the API starts, so you do not need to run any migration command, also after pulling new migrations.
-Stop the database with `docker compose down` (your data is kept).
-
-After pulling changes that include new migrations, run step 5 again.
-Stop the database with `docker compose down` (your data is kept).
-
 ### JWT signing key
 
 The API will not start without a signing key for login tokens (min. 32 characters).
