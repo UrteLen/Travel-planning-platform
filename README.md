@@ -6,6 +6,14 @@ This platform will be designed to help group of planners plan, budget and settle
 
 ---
 
+## Video Demo
+
+<a href="https://youtu.be/2BhRpfqNd0g"><img src="https://i.ytimg.com/vi/2BhRpfqNd0g/maxresdefault.jpg" alt="Travel Planner – Planning a Weekend in Rome" width="720"></a>
+
+[Watch the full demo on YouTube (4:57)](https://youtu.be/2BhRpfqNd0g)
+
+---
+
 ## 10 Core Features
 
 1. **Inviting participants and managing permissions:** Joining the trip via a code/link, roles (organiser, participant, possibly ‘view-only’), permission restrictions (who can amend the budget, activities, etc.).
